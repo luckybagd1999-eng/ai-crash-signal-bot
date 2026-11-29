@@ -1,10 +1,9 @@
 
 name: Lucky Jet - Automatic History Collector
 
-on:
+'on':
   schedule:
-    - cron: "17 */6 * * *"
-
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -12,11 +11,14 @@ permissions:
 
 jobs:
   collect:
+    name: Collect and archive rounds
     runs-on: ubuntu-latest
 
     steps:
       - name: Download repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Install Node.js
         uses: actions/setup-node@v4
@@ -28,6 +30,15 @@ jobs:
           GAMEDATA365_API_KEY: ${{ secrets.GAMEDATA365_API_KEY }}
         run: node scripts/collect.js
 
+      - name: Check archive
+        run: |
+          if [ ! -f data/lucky_jet_history.json ]; then
+            echo "ERREUR : fichier historique absent"
+            exit 1
+          fi
+          echo "Archive créée :"
+          ls -lh data/lucky_jet_history.json
+
       - name: Save history permanently
         run: |
           git config user.name "Lucky Jet Collector"
@@ -35,7 +46,7 @@ jobs:
           git add data/lucky_jet_history.json
           if ! git diff --cached --quiet; then
             git commit -m "Update Lucky Jet history archive"
-            git push
+            git push origin main
           else
             echo "No new rounds to save."
           fi
