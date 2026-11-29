@@ -4,12 +4,10 @@
 /* =========================================
    AI CRASH SIGNAL BOT
    LUCKY JET - ARCHIVE GITHUB
-   STATISTIQUES + NEMOTRON
+   ANALYSE STATISTIQUE SANS NEMOTRON
 ========================================= */
 
 const CONFIG = {
-  API: "https://ai-crash-signal-bot.onrender.com",
-
   ARCHIVE_URL:
     "https://raw.githubusercontent.com/luckybagd1999-eng/ai-crash-signal-bot/main/data/lucky_jet_history.json",
 
@@ -19,7 +17,6 @@ const CONFIG = {
   MIN_HITS: 2,
   MIN_PREPARATION_SECONDS: 60,
   REQUEST_TIMEOUT: 30000,
-  AI_TIMEOUT: 60000,
 
   WINDOWS: [
     10, 20, 30, 50, 100, 200, 500,
@@ -32,119 +29,43 @@ const $ = id => document.getElementById(id);
 let analysing = false;
 let nextEstimatedTime = null;
 let lastRoundTimestamp = null;
+let lastArchiveCount = 0;
 
-/* =========================================
-   AFFICHAGE IA
-========================================= */
-
-function createAIBox() {
-  let box = $("aiReview");
-  if (box) return box;
-
-  box = document.createElement("div");
-  box.id = "aiReview";
-  box.style.cssText =
-    "margin-top:12px;padding:14px;border:1px solid #444;" +
-    "border-radius:10px;background:#151515;color:#fff;" +
-    "font-size:14px;line-height:1.5;";
-
-  const anchor = $("adaptationDetails");
-
-  if (anchor && anchor.parentNode) {
-    anchor.insertAdjacentElement("afterend", box);
-  } else {
-    document.body.appendChild(box);
-  }
-
-  return box;
+function setText(id, value) {
+  const el = $(id);
+  if (el) el.textContent = value;
 }
 
-function displayAIReview(result) {
-  const box = createAIBox();
-
-  const colors = {
-    "VALIDÉ": "#16c784",
-    "À_SURVEILLER": "#f0a52b",
-    "REJETÉ": "#e05252"
-  };
-
-  const decision = result.decision || "INCONNU";
-
-  box.innerHTML = "";
-
-  const title = document.createElement("div");
-  title.textContent = "ANALYSE IA — NEMOTRON";
-  title.style.fontWeight = "bold";
-  box.appendChild(title);
-
-  const verdict = document.createElement("div");
-  verdict.textContent = decision.replace("_", " ");
-  verdict.style.cssText =
-    "font-size:19px;font-weight:bold;margin:8px 0;color:" +
-    (colors[decision] || "#aaa");
-  box.appendChild(verdict);
-
-  [
-    "Confiance d'analyse : " + (result.confidence ?? "Non précisée"),
-    "Risque : " + (result.risk || "Non précisé"),
-    "Avis : " + (result.reason || "Aucun avis")
-  ].forEach(value => {
-    const line = document.createElement("div");
-    line.textContent = value;
-    line.style.marginTop = "5px";
-    box.appendChild(line);
-  });
-
-  if (result.summary) {
-    const summary = document.createElement("div");
-    summary.textContent = "Résumé : " + result.summary;
-    summary.style.marginTop = "5px";
-    box.appendChild(summary);
-  }
-
-  const note = document.createElement("div");
-  note.textContent =
-    "L'analyse repose sur les historiques et ne garantit pas le résultat d'une manche.";
-  note.style.cssText =
-    "margin-top:10px;font-size:11px;color:#aaa;";
-  box.appendChild(note);
-}
-
-function displayAIError(message) {
-  const box = createAIBox();
-  box.textContent = "ANALYSE IA INDISPONIBLE — " + message;
-  box.style.color = "#f0a52b";
-}
-
-/* =========================================
-   OUTILS MATHÉMATIQUES
-========================================= */
-
-function median(values) {
-  if (!values.length) return 0;
-
-  const s = [...values].sort((a, b) => a - b);
-  const n = s.length;
-
-  return n % 2
-    ? s[Math.floor(n / 2)]
-    : (s[n / 2 - 1] + s[n / 2]) / 2;
-}
-
-function quantile(values, q) {
-  if (!values.length) return 0;
-
-  const s = [...values].sort((a, b) => a - b);
-  const p = (s.length - 1) * q;
-  const low = Math.floor(p);
-  const high = Math.ceil(p);
-
-  return s[low] + (s[high] - s[low]) * (p - low);
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
 }
 
 function average(values) {
   if (!values.length) return 0;
   return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+function median(values) {
+  if (!values.length) return 0;
+
+  const sorted = [...values].sort((a, b) => a - b);
+  const n = sorted.length;
+
+  return n % 2
+    ? sorted[Math.floor(n / 2)]
+    : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+}
+
+function quantile(values, q) {
+  if (!values.length) return 0;
+
+  const sorted = [...values].sort((a, b) => a - b);
+  const p = (sorted.length - 1) * q;
+  const low = Math.floor(p);
+  const high = Math.ceil(p);
+
+  return sorted[low] +
+    (sorted[high] - sorted[low]) * (p - low);
 }
 
 function standardDeviation(values) {
@@ -157,21 +78,12 @@ function standardDeviation(values) {
   );
 }
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
 function formatMultiplier(value) {
   return Number(value).toFixed(2) + "x";
 }
 
-function setText(id, value) {
-  const el = $(id);
-  if (el) el.textContent = value;
-}
-
 /* =========================================
-   LECTURE DE L'ARCHIVE GITHUB
+   LECTURE SANS CACHE DE L'ARCHIVE GITHUB
 ========================================= */
 
 async function getHistory() {
@@ -183,16 +95,26 @@ async function getHistory() {
   );
 
   try {
-    const response = await fetch(CONFIG.ARCHIVE_URL, {
+    // Nouvelle URL à chaque lecture pour éviter le cache.
+    const freshURL =
+      CONFIG.ARCHIVE_URL +
+      "?nocache=" +
+      Date.now();
+
+    const response = await fetch(freshURL, {
       method: "GET",
-      headers: { "Accept": "application/json" },
+      headers: {
+        "Accept": "application/json",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache"
+      },
       cache: "no-store",
       signal: controller.signal
     });
 
     if (!response.ok) {
       throw new Error(
-        "Erreur de lecture archive : HTTP " + response.status
+        "Erreur archive GitHub : HTTP " + response.status
       );
     }
 
@@ -203,7 +125,7 @@ async function getHistory() {
     }
 
     console.log(
-      "Archive GitHub chargée :",
+      "Archive GitHub actualisée :",
       archive.rounds.length,
       "manches"
     );
@@ -212,31 +134,32 @@ async function getHistory() {
 
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error("Délai de lecture de l'archive dépassé.");
+      throw new Error("Délai de lecture dépassé.");
     }
+
     throw error;
+
   } finally {
     clearTimeout(timeout);
   }
 }
 
 /* =========================================
-   NORMALISATION
+   NORMALISATION ET DÉDOUBLONNAGE
 ========================================= */
 
 function normalizeRounds(data) {
   const unique = new Map();
 
   for (const round of data.rounds) {
-    const multiplierValue =
+    const multiplier = Number(
       round.multiplier ??
       round.coefficient ??
       round.crash_point ??
       round.crashPoint ??
       round.result ??
-      round.value;
-
-    const multiplier = Number(multiplierValue);
+      round.value
+    );
 
     if (!Number.isFinite(multiplier) || multiplier < 1) {
       continue;
@@ -291,6 +214,7 @@ function normalizeRounds(data) {
 
 function analyseRegime(rounds) {
   const values = rounds.map(r => r.multiplier);
+
   const recent = values.slice(-20);
   const previous = values.slice(-40, -20);
 
@@ -356,12 +280,7 @@ function analyseRegime(rounds) {
   return {
     state,
     details,
-    strongChange,
-    recentRate,
-    previousRate,
-    medianChange,
-    frequencyChange,
-    volatilityRatio
+    strongChange
   };
 }
 
@@ -389,6 +308,7 @@ function evaluateWindow(rounds, size) {
   const high = quantile(successful, 0.75);
 
   const hitRate = successful.length / sample.length;
+
   const deviation = standardDeviation(successful);
 
   const relativeSpread = central > 0
@@ -455,6 +375,7 @@ function adaptiveAnalysis(rounds) {
     if (b.score !== a.score) {
       return b.score - a.score;
     }
+
     return b.size - a.size;
   });
 
@@ -485,116 +406,6 @@ function adaptiveAnalysis(rounds) {
     regime,
     evaluations
   };
-}
-
-/* =========================================
-   ANALYSE IA NEMOTRON
-========================================= */
-
-async function requestAIReview(stats, rounds) {
-  const controller = new AbortController();
-
-  const timeout = setTimeout(
-    () => controller.abort(),
-    CONFIG.AI_TIMEOUT
-  );
-
-  const payload = {
-    stats: {
-      central: stats.central,
-      low: stats.low,
-      high: stats.high,
-      score: stats.score,
-      hitRate: stats.hitRate,
-      successfulCount: stats.successfulCount,
-      windowSize: stats.windowSize,
-      stabilityScore:
-        stats.evaluations.find(
-          e => e.size === stats.windowSize
-        )?.stabilityScore ?? null
-    },
-
-    regime: stats.regime,
-
-    rounds: rounds.slice(-30).map(round => ({
-      multiplier: round.multiplier,
-      timestamp: round.timestamp
-    }))
-  };
-
-  try {
-    const response = await fetch(
-      CONFIG.API + "/api/ai-analysis",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json"
-        },
-        body: JSON.stringify(payload),
-        cache: "no-store",
-        signal: controller.signal
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        result.error || "Erreur IA HTTP " + response.status
-      );
-    }
-
-    const allowed = [
-      "VALIDÉ",
-      "À_SURVEILLER",
-      "REJETÉ"
-    ];
-
-    if (!allowed.includes(result.decision)) {
-      throw new Error("Décision IA invalide.");
-    }
-
-    result.coefficient = stats.central;
-
-    if (stats.central < CONFIG.MIN_COEFFICIENT) {
-      result.decision = "REJETÉ";
-    }
-
-    return result;
-
-  } catch (error) {
-    if (error.name === "AbortError") {
-      throw new Error("Délai de réponse de Nemotron dépassé.");
-    }
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-/* =========================================
-   FEUX LUMINEUX
-========================================= */
-
-function updateTrafficLight(light, label) {
-  ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
-    const el = $(id);
-    if (el) el.classList.remove("active");
-  });
-
-  const mapping = {
-    GREEN: "lightGreen",
-    ORANGE: "lightOrange",
-    RED: "lightRed"
-  };
-
-  if (mapping[light]) {
-    const selected = $(mapping[light]);
-    if (selected) selected.classList.add("active");
-  }
-
-  setText("lightLabel", label);
 }
 
 /* =========================================
@@ -633,6 +444,31 @@ function analyseTime(rounds) {
       Date.now() + CONFIG.MIN_PREPARATION_SECONDS * 1000
     )
   };
+}
+
+/* =========================================
+   FEUX LUMINEUX
+========================================= */
+
+function updateTrafficLight(light, label) {
+  ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
+    const el = $(id);
+    if (el) el.classList.remove("active");
+  });
+
+  const mapping = {
+    GREEN: "lightGreen",
+    ORANGE: "lightOrange",
+    RED: "lightRed"
+  };
+
+  if (mapping[light]) {
+    const selected = $(mapping[light]);
+
+    if (selected) selected.classList.add("active");
+  }
+
+  setText("lightLabel", label);
 }
 
 /* =========================================
@@ -700,7 +536,7 @@ function displaySignal(stats, timing, totalRounds) {
 }
 
 /* =========================================
-   ADAPTATION
+   ADAPTATION AUTOMATIQUE
 ========================================= */
 
 function displayAdaptation(stats, totalRounds) {
@@ -768,16 +604,18 @@ async function runAnalysis() {
   analysing = true;
 
   try {
-    setText("signalStatus", "LECTURE DE L'ARCHIVE GITHUB...");
+    setText("signalStatus", "ACTUALISATION DE L'ARCHIVE...");
     setText("adaptationStatus", "ANALYSE STATISTIQUE");
-
-    const aiBox = createAIBox();
-    aiBox.textContent = "Chargement de l'historique...";
 
     const data = await getHistory();
     const rounds = normalizeRounds(data);
 
-    console.log("Total manches archivées :", rounds.length);
+    lastArchiveCount = rounds.length;
+
+    console.log(
+      "Historique total chargé :",
+      lastArchiveCount
+    );
 
     if (rounds.length < CONFIG.MIN_ROUNDS) {
       displayNoSignal(
@@ -786,13 +624,11 @@ async function runAnalysis() {
       );
 
       setText("adaptationStatus", "DONNÉES INSUFFISANTES");
+
       setText(
         "adaptationDetails",
         "Archive GitHub : " + rounds.length + " manches."
       );
-
-      aiBox.textContent =
-        "Analyse IA non effectuée : historique insuffisant.";
 
       return;
     }
@@ -803,28 +639,6 @@ async function runAnalysis() {
 
     if (!stats.valid) {
       displayNoSignal(stats.reason);
-      aiBox.textContent =
-        "Analyse IA non effectuée : aucun candidat statistique.";
-      return;
-    }
-
-    setText("signalStatus", "ÉVALUATION PAR NEMOTRON...");
-    setText("adaptationStatus", "VALIDATION IA EN COURS");
-
-    const aiResult = await requestAIReview(stats, rounds);
-
-    displayAIReview(aiResult);
-
-    console.log("Décision Nemotron :", aiResult);
-
-    if (aiResult.decision === "REJETÉ") {
-      displayNoSignal("CANDIDAT REJETÉ PAR NEMOTRON");
-
-      setText(
-        "adaptationStatus",
-        "CANDIDAT REJETÉ PAR L'IA"
-      );
-
       return;
     }
 
@@ -832,43 +646,20 @@ async function runAnalysis() {
 
     displaySignal(stats, timing, rounds.length);
 
-    if (aiResult.decision === "À_SURVEILLER") {
-      setText(
-        "signalStatus",
-        "À SURVEILLER — CANDIDAT NON VALIDÉ · " +
-        formatMultiplier(stats.central)
-      );
-
-      setText(
-        "adaptationStatus",
-        "SURVEILLANCE RECOMMANDÉE"
-      );
-
-    } else {
-      setText(
-        "adaptationStatus",
-        "CANDIDAT VALIDÉ PAR NEMOTRON"
-      );
-    }
-
-    console.log("AI CRASH FINAL ANALYSIS", {
+    console.log("ANALYSE STATISTIQUE TERMINÉE", {
       totalManches: rounds.length,
       coefficientCentral: stats.central,
       fourchette: [stats.low, stats.high],
       scoreDescriptif: stats.score,
       feu: stats.light,
       fenetre: stats.windowSize,
-      seuilMinimum: CONFIG.MIN_COEFFICIENT,
-      manchesAtteignantSeuil: stats.successfulCount,
-      tauxHistorique: stats.hitRate,
-      decisionIA: aiResult.decision
+      seuilMinimum: CONFIG.MIN_COEFFICIENT
     });
 
   } catch (error) {
     console.error("AI CRASH BOT :", error);
 
     displayNoSignal("ERREUR : " + error.message);
-    displayAIError(error.message);
 
     setText("adaptationStatus", "ERREUR");
     setText("adaptationDetails", error.message);
@@ -879,23 +670,38 @@ async function runAnalysis() {
 }
 
 /* =========================================
-   INITIALISATION
+   INITIALISATION ET ACTUALISATION
 ========================================= */
 
 function initialize() {
-  console.log("AI CRASH ADAPTIVE INTELLIGENCE démarré.");
-  console.log("Source : archive GitHub");
+  console.log("AI CRASH SIGNAL BOT démarré.");
+  console.log("Source : archive GitHub sans cache.");
+  console.log("Nemotron : désactivé.");
   console.log("Seuil minimum :", CONFIG.MIN_COEFFICIENT);
-  console.log("Fenêtres :", CONFIG.WINDOWS);
 
   runAnalysis();
 
   setInterval(updateCountdown, 1000);
+
+  // Recharge l'archive toutes les 60 secondes.
   setInterval(runAnalysis, CONFIG.REFRESH_MS);
+
+  // Recharge aussi lorsque l'utilisateur revient sur le site.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      runAnalysis();
+    }
+  });
+
+  // Actualise après une reconnexion Internet.
+  window.addEventListener("online", () => {
+    runAnalysis();
+  });
 }
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initialize);
 } else {
   initialize();
-}
+     }
+   
