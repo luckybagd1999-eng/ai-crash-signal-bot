@@ -1,0 +1,42 @@
+
+name: Lucky Jet - Automatic History Collector
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Collect Lucky Jet history
+        env:
+          GAMEDATA365_API_KEY: ${{ secrets.GAMEDATA365_API_KEY }}
+        run: node scripts/collect.js
+
+      - name: Save history permanently
+        run: |
+          git config user.name "Lucky Jet Collector"
+          git config user.email "actions@github.com"
+          git add data/lucky_jet_history.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Lucky Jet history archive"
+            git push
+          else
+            echo "No new rounds to save."
+          fi
+          
