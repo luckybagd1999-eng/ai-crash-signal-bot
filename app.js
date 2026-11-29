@@ -2,9 +2,8 @@
 "use strict";
 
 /* AI CRASH SIGNAL BOT - LUCKY JET
-   Archive GitHub obligatoire + API Render indépendante.
-   Adapté à Render gratuit : délai de connexion de 90 secondes.
-   Aucun appel direct à GameData365 depuis le navigateur.
+   Archive GitHub + historique Render + Live.
+   Détection des doublons par ID et par horodatage/coefficient.
 */
 
 const CONFIG = {
@@ -20,6 +19,10 @@ const CONFIG = {
   MIN_ROUNDS: 40,
   MIN_HITS: 2,
   MIN_PREPARATION_SECONDS: 60,
+
+  // Tolérance pour comparer deux manches sans ID identique.
+  DUPLICATE_TIME_TOLERANCE_MS: 1000,
+  DUPLICATE_MULTIPLIER_TOLERANCE: 0.01,
 
   WINDOWS: [10, 20, 30, 50, 100, 200, 500, 1000, 2000, 5000]
 };
@@ -83,9 +86,7 @@ function formatMultiplier(value) {
 
 function parseTimestamp(value) {
   if (typeof value === "number") {
-    return value < 100000000000
-      ? value * 1000
-      : value;
+    return value < 100000000000 ? value * 1000 : value;
   }
 
   if (value) {
@@ -96,7 +97,7 @@ function parseTimestamp(value) {
   return null;
 }
 
-/* NORMALISATION DES MANCHES */
+/* NORMALISATION */
 
 function normalizeRounds(input) {
   const source = Array.isArray(input) ? input : [];
@@ -157,7 +158,7 @@ function normalizeRounds(input) {
   });
 }
 
-/* REQUÊTE HTTP AVEC DÉLAI MAXIMAL */
+/* REQUÊTE HTTP */
 
 async function fetchJSON(url) {
   const controller = new AbortController();
@@ -170,9 +171,7 @@ async function fetchJSON(url) {
   try {
     const response = await fetch(url, {
       method: "GET",
-      headers: {
-        Accept: "application/json"
-      },
+      headers: { Accept: "application/json" },
       cache: "no-store",
       signal: controller.signal
     });
@@ -185,9 +184,7 @@ async function fetchJSON(url) {
 
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error(
-        "Délai dépassé après 90 secondes. Render ou sa source de données ne répond pas."
-      );
+      throw new Error("Délai dépassé après 90 secondes");
     }
 
     throw error;
@@ -197,12 +194,10 @@ async function fetchJSON(url) {
   }
 }
 
-/* ARCHIVE GITHUB OBLIGATOIRE */
+/* ARCHIVE */
 
 async function getArchive() {
-  const url =
-    `${CONFIG.ARCHIVE_URL}?nocache=${Date.now()}`;
-
+  const url = `${CONFIG.ARCHIVE_URL}?nocache=${Date.now()}`;
   const data = await fetchJSON(url);
 
   if (!data || !Array.isArray(data.rounds)) {
@@ -250,32 +245,84 @@ async function getLive() {
   return game;
 }
 
-/* FUSION ET SUPPRESSION DES DOUBLONS */
+/* DÉTECTION DES DOUBLONS */
 
-function mergeRounds(...groups) {
-  const map = new Map();
+function isSameRound(a, b) {
+  // Première vérification : identifiant identique.
+  if (a.id && b.id && a.id === b.id) {
+    return true;
+  }
 
-  groups.flat().forEach(round => {
-    if (!round) return;
+  // Deuxième vérification : même coefficient et horodatage proche.
+  if (
+    Number.isFinite(a.timestamp) &&
+    Number.isFinite(b.timestamp)
+  ) {
+    const timeDifference = Math.abs(
+      a.timestamp - b.timestamp
+    );
 
-    const old = map.get(round.id);
+    const multiplierDifference = Math.abs(
+      a.multiplier - b.multiplier
+    );
 
-    if (
-      !old ||
-      (old.timestamp === null && round.timestamp !== null)
-    ) {
-      map.set(round.id, round);
-    }
+    return (
+      timeDifference <= CONFIG.DUPLICATE_TIME_TOLERANCE_MS &&
+      multiplierDifference <= CONFIG.DUPLICATE_MULTIPLIER_TOLERANCE
+    );
+  }
+
+  return false;
+}
+
+/* FUSION DES TROIS SOURCES */
+
+function mergeRounds(archiveRounds, apiRounds, liveRounds) {
+  const unique = [];
+  let duplicates = 0;
+
+  const sources = [
+    archiveRounds,
+    apiRounds,
+    liveRounds
+  ];
+
+  sources.forEach(group => {
+    group.forEach(round => {
+      const existing = unique.find(
+        item => isSameRound(item, round)
+      );
+
+      if (existing) {
+        duplicates++;
+
+        // Conserver l'horodatage le plus précis.
+        if (
+          existing.timestamp === null &&
+          round.timestamp !== null
+        ) {
+          existing.timestamp = round.timestamp;
+        }
+
+      } else {
+        unique.push({ ...round });
+      }
+    });
   });
 
-  return [...map.values()].sort((a, b) => {
+  unique.sort((a, b) => {
     if (a.timestamp === null) return -1;
     if (b.timestamp === null) return 1;
     return a.timestamp - b.timestamp;
   });
+
+  return {
+    rounds: unique,
+    duplicates
+  };
 }
 
-/* ANALYSE DU RÉGIME STATISTIQUE */
+/* ANALYSE DU RÉGIME */
 
 function analyseRegime(rounds) {
   const values = rounds.map(r => r.multiplier);
@@ -367,9 +414,7 @@ function evaluateWindow(rounds, size) {
   const hitRate = successful.length / sample.length;
 
   const relativeSpread =
-    central > 0
-      ? (high - low) / central
-      : 1;
+    central > 0 ? (high - low) / central : 1;
 
   const stabilityScore = clamp(
     100 - relativeSpread * 100,
@@ -454,15 +499,12 @@ function adaptiveAnalysis(rounds) {
   };
 }
 
-/* AFFICHAGE DES FEUX */
+/* FEUX */
 
 function updateTrafficLight(light, label) {
   ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
     const el = $(id);
-
-    if (el) {
-      el.classList.remove("active");
-    }
+    if (el) el.classList.remove("active");
   });
 
   const ids = {
@@ -478,7 +520,7 @@ function updateTrafficLight(light, label) {
   setText("lightLabel", label);
 }
 
-/* ANALYSE DES INTERVALLES DE TEMPS */
+/* ANALYSE DES INTERVALLES */
 
 function analyseTime(rounds) {
   const timed = rounds.filter(
@@ -504,7 +546,6 @@ function analyseTime(rounds) {
 
   return {
     latestTimestamp: latest,
-
     time: Math.max(
       latest + median(intervals.slice(-20)) * 1000,
       Date.now() + CONFIG.MIN_PREPARATION_SECONDS * 1000
@@ -529,16 +570,8 @@ function displayNoSignal(reason) {
 
 /* AFFICHAGE DU SIGNAL */
 
-function displaySignal(
-  stats,
-  timing,
-  totalRounds,
-  sourceDetails
-) {
-  setText(
-    "coefficient",
-    formatMultiplier(stats.central)
-  );
+function displaySignal(stats, timing, totalRounds, details) {
+  setText("coefficient", formatMultiplier(stats.central));
 
   setText(
     "range",
@@ -549,13 +582,10 @@ function displaySignal(
     "signalStatus",
     `Analyse de ${stats.successfulCount} manches ≥ ` +
     `${formatMultiplier(CONFIG.MIN_COEFFICIENT)} · ` +
-    `Fenêtre ${stats.windowSize} · Fusion : ${totalRounds} manches`
+    `Fenêtre ${stats.windowSize} · Fusion : ${totalRounds} manches uniques`
   );
 
-  updateTrafficLight(
-    stats.light,
-    stats.lightLabel
-  );
+  updateTrafficLight(stats.light, stats.lightLabel);
 
   if (timing) {
     if (
@@ -568,29 +598,25 @@ function displaySignal(
 
     nextEstimatedTime = timing.time;
     lastRoundTimestamp = timing.latestTimestamp;
-
     updateCountdown();
 
   } else {
     nextEstimatedTime = null;
     lastRoundTimestamp = null;
-
     setText("estimatedTime", "--:--:--");
     setText("countdown", "--:--:--");
   }
 
-  setText(
-    "adaptationStatus",
-    stats.regime.state
-  );
+  setText("adaptationStatus", stats.regime.state);
 
   setText(
     "adaptationDetails",
     `${stats.regime.details} ` +
-    `Archive : ${sourceDetails.archiveCount}. ` +
-    `API récente : ${sourceDetails.apiCount}. ` +
-    `Fusion : ${totalRounds} manches. ` +
-    `Live : ${sourceDetails.liveStatus}. ` +
+    `Archive : ${details.archiveCount}. ` +
+    `API récente : ${details.apiCount}. ` +
+    `Doublons détectés : ${details.duplicates}. ` +
+    `Fusion unique : ${totalRounds}. ` +
+    `Live : ${details.liveStatus}. ` +
     `Fenêtre retenue : ${stats.windowSize}. ` +
     `Score descriptif : ${stats.score}/100.`
   );
@@ -641,32 +667,15 @@ async function runAnalysis() {
   analysing = true;
 
   try {
-    setText(
-      "signalStatus",
-      "LECTURE DE L'ARCHIVE GITHUB..."
-    );
+    setText("signalStatus", "LECTURE DE L'ARCHIVE GITHUB...");
+    setText("adaptationStatus", "ANALYSE STATISTIQUE");
+    setText("adaptationDetails", "Chargement de l'archive obligatoire...");
 
-    setText(
-      "adaptationStatus",
-      "ANALYSE STATISTIQUE"
-    );
-
-    setText(
-      "adaptationDetails",
-      "Chargement de l'archive obligatoire..."
-    );
-
-    /* L'archive est obligatoire. */
-
+    // L'archive reste obligatoire.
     const archiveData = await getArchive();
+    const archiveRounds = normalizeRounds(archiveData.rounds);
 
-    const archiveRounds = normalizeRounds(
-      archiveData.rounds
-    );
-
-    /* Les deux appels Render sont indépendants.
-       Le délai maximal est de 90 secondes pour chacun. */
-
+    // Historique et Live indépendants.
     const [historyResult, liveResult] =
       await Promise.allSettled([
         getApiHistory(),
@@ -679,33 +688,20 @@ async function runAnalysis() {
     let historyStatus = "INDISPONIBLE";
     let liveStatus = "INDISPONIBLE";
 
-    /* HISTORIQUE */
-
     if (historyResult.status === "fulfilled") {
-      apiRounds = normalizeRounds(
-        historyResult.value.rounds
-      );
-
+      apiRounds = normalizeRounds(historyResult.value.rounds);
       historyStatus = `${apiRounds.length} manches`;
 
     } else {
-      historyStatus =
-        `ERREUR : ${historyResult.reason.message}`;
-
-      console.warn(
-        "Historique Render indisponible :",
-        historyResult.reason
-      );
+      historyStatus = `ERREUR : ${historyResult.reason.message}`;
+      console.warn("Historique Render indisponible :", historyResult.reason);
     }
-
-    /* LIVE */
 
     if (liveResult.status === "fulfilled") {
       const game = liveResult.value;
 
       if (game.latest) {
-        liveRound =
-          normalizeRounds([game.latest])[0] || null;
+        liveRound = normalizeRounds([game.latest])[0] || null;
       }
 
       liveStatus = game.stale
@@ -713,36 +709,31 @@ async function runAnalysis() {
         : `DISPONIBLE (${game.age_seconds ?? "?"} s)`;
 
     } else {
-      liveStatus =
-        `INDISPONIBLE : ${liveResult.reason.message}`;
-
-      console.warn(
-        "Live Render indisponible :",
-        liveResult.reason
-      );
+      liveStatus = `INDISPONIBLE : ${liveResult.reason.message}`;
+      console.warn("Live Render indisponible :", liveResult.reason);
     }
 
-    /* FUSION DES TROIS SOURCES */
-
-    const liveRounds = liveRound
-      ? [liveRound]
-      : [];
-
-    const fusedRounds = mergeRounds(
+    // Fusion avec comptage des doublons.
+    const fusion = mergeRounds(
       archiveRounds,
       apiRounds,
-      liveRounds
+      liveRound ? [liveRound] : []
     );
 
-    const sourceDetails = {
+    const fusedRounds = fusion.rounds;
+
+    const details = {
       archiveCount: archiveRounds.length,
       apiCount: apiRounds.length,
+      duplicates: fusion.duplicates,
       liveStatus
     };
 
     setText(
       "apiStatus",
-      `Archive OK · Historique Render : ${historyStatus} · Live : ${liveStatus}`
+      `Archive OK · Historique Render : ${historyStatus} · ` +
+      `Doublons : ${fusion.duplicates} · ` +
+      `Manches uniques : ${fusedRounds.length} · Live : ${liveStatus}`
     );
 
     if (fusedRounds.length < CONFIG.MIN_ROUNDS) {
@@ -750,16 +741,14 @@ async function runAnalysis() {
         `Historique insuffisant : ${fusedRounds.length}/${CONFIG.MIN_ROUNDS} manches.`
       );
 
-      setText(
-        "adaptationStatus",
-        "DONNÉES INSUFFISANTES"
-      );
+      setText("adaptationStatus", "DONNÉES INSUFFISANTES");
 
       setText(
         "adaptationDetails",
         `Archive : ${archiveRounds.length} · ` +
-        `API récente : ${apiRounds.length} · ` +
-        `Fusion : ${fusedRounds.length}.`
+        `API : ${apiRounds.length} · ` +
+        `Doublons : ${fusion.duplicates} · ` +
+        `Fusion unique : ${fusedRounds.length}.`
       );
 
       return;
@@ -769,17 +758,8 @@ async function runAnalysis() {
 
     if (!stats.valid) {
       displayNoSignal(stats.reason);
-
-      setText(
-        "adaptationStatus",
-        stats.regime.state
-      );
-
-      setText(
-        "adaptationDetails",
-        stats.regime.details
-      );
-
+      setText("adaptationStatus", stats.regime.state);
+      setText("adaptationDetails", stats.regime.details);
       return;
     }
 
@@ -787,14 +767,15 @@ async function runAnalysis() {
       stats,
       analyseTime(fusedRounds),
       fusedRounds.length,
-      sourceDetails
+      details
     );
 
     console.log("AI CRASH BOT - ANALYSE", {
       archive: archiveRounds.length,
       apiHistory: apiRounds.length,
       live: liveRound ? 1 : 0,
-      fusion: fusedRounds.length,
+      duplicates: fusion.duplicates,
+      uniqueRounds: fusedRounds.length,
       coefficientCentral: stats.central,
       range: [stats.low, stats.high],
       window: stats.windowSize,
@@ -803,76 +784,39 @@ async function runAnalysis() {
     });
 
   } catch (error) {
-    console.error(
-      "AI CRASH BOT :",
-      error
-    );
+    console.error("AI CRASH BOT :", error);
 
-    displayNoSignal(
-      `ERREUR ARCHIVE : ${error.message}`
-    );
+    displayNoSignal(`ERREUR ARCHIVE : ${error.message}`);
 
     setText(
       "apiStatus",
       "Archive indisponible : analyse interrompue."
     );
 
-    setText(
-      "adaptationStatus",
-      "ERREUR ARCHIVE"
-    );
-
-    setText(
-      "adaptationDetails",
-      error.message
-    );
+    setText("adaptationStatus", "ERREUR ARCHIVE");
+    setText("adaptationDetails", error.message);
 
   } finally {
     analysing = false;
   }
 }
 
-/* DÉMARRAGE AUTOMATIQUE */
+/* DÉMARRAGE */
 
 function initialize() {
-  console.log(
-    "AI CRASH ADAPTIVE INTELLIGENCE démarré."
-  );
-
-  console.log(
-    "Archive obligatoire :",
-    CONFIG.ARCHIVE_URL
-  );
-
-  console.log(
-    "API Render :",
-    CONFIG.RENDER_BASE
-  );
-
-  console.log(
-    "Délai maximal Render :",
-    CONFIG.REQUEST_TIMEOUT / 1000,
-    "secondes"
-  );
+  console.log("AI CRASH ADAPTIVE INTELLIGENCE démarré.");
+  console.log("Archive obligatoire :", CONFIG.ARCHIVE_URL);
+  console.log("API Render :", CONFIG.RENDER_BASE);
+  console.log("Délai maximal :", CONFIG.REQUEST_TIMEOUT / 1000, "secondes");
 
   runAnalysis();
 
-  setInterval(
-    updateCountdown,
-    1000
-  );
-
-  setInterval(
-    runAnalysis,
-    CONFIG.REFRESH_MS
-  );
+  setInterval(updateCountdown, 1000);
+  setInterval(runAnalysis, CONFIG.REFRESH_MS);
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener(
-    "DOMContentLoaded",
-    initialize
-  );
+  document.addEventListener("DOMContentLoaded", initialize);
 } else {
   initialize();
 }
