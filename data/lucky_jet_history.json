@@ -1,8 +1,8 @@
 {
   "game": "lucky_jet",
   "createdAt": "2026-11-29T09:35:27.034Z",
-  "lastCollectedAt": "2026-11-29T10:10:57.015Z",
-  "totalRounds": 206,
+  "lastCollectedAt": "2026-11-29T10:16:34.779Z",
+  "totalRounds": 220,
   "rounds": [
     {
       "round_id": "6d8b21de-b980-4d32-8136-764e0bf4931a",
@@ -1238,6 +1238,90 @@
       "round_id": "6178dec0-50dc-456a-826c-2e0133ef7f09",
       "multiplier": 7.38,
       "timestamp": "2026-11-29T10:10:46Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "34ed7571-5594-4802-8ef5-77d1cae05176",
+      "multiplier": 2.3,
+      "timestamp": "2026-11-29T10:11:04Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "3dba7a24-b9f3-43a9-bfa3-7a091c413a86",
+      "multiplier": 1.12,
+      "timestamp": "2026-11-29T10:11:13Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "fb56baf7-cc4f-4816-a070-1070756bdfa4",
+      "multiplier": 1.04,
+      "timestamp": "2026-11-29T10:11:22Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "6664c98e-b51e-4aa4-b4dc-d6f9492a6ac2",
+      "multiplier": 1.69,
+      "timestamp": "2026-11-29T10:11:36Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "442dca98-c6c3-462c-94bc-7d959f9ac65d",
+      "multiplier": 2.86,
+      "timestamp": "2026-11-29T10:11:57Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "000508ca-45bd-42d9-81ee-802cf2bdcd1b",
+      "multiplier": 66.01,
+      "timestamp": "2026-11-29T10:12:54Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "96c7f8a5-7cd1-4119-824d-334349221e54",
+      "multiplier": 4.65,
+      "timestamp": "2026-11-29T10:13:19Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "e3c98cde-1853-4096-95c7-21dee077583d",
+      "multiplier": 1.39,
+      "timestamp": "2026-11-29T10:13:33Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "7c3201c2-2fa1-4261-9aeb-7177a1d7f696",
+      "multiplier": 12.46,
+      "timestamp": "2026-11-29T10:14:10Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "087e5368-9ed7-4fe0-b50d-27513af30e85",
+      "multiplier": 3.57,
+      "timestamp": "2026-11-29T10:14:32Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "2ef8e87a-7c1d-4fa7-874a-3a3cd1acf000",
+      "multiplier": 2.19,
+      "timestamp": "2026-11-29T10:14:49Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "26ee3c97-ec58-4fc4-96e6-d8c21a6cea7a",
+      "multiplier": 1.08,
+      "timestamp": "2026-11-29T10:14:58Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "bf1565b7-cf62-4840-8bf1-a471ef030676",
+      "multiplier": 1.58,
+      "timestamp": "2026-11-29T10:15:12Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "d412f9b7-506b-48ef-b69a-8e4448bdd81b",
+      "multiplier": 238.56,
+      "timestamp": "2026-11-29T10:16:23Z",
       "backfilled": false
     }
   ]
