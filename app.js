@@ -2,7 +2,8 @@
 "use strict";
 
 /* AI CRASH SIGNAL BOT - LUCKY JET
-   Archive GitHub obligatoire + API Render indépendante
+   Archive GitHub obligatoire + API Render indépendante.
+   Adapté à Render gratuit : délai de connexion de 90 secondes.
    Aucun appel direct à GameData365 depuis le navigateur.
 */
 
@@ -11,16 +12,20 @@ const CONFIG = {
   RENDER_BASE: "https://ai-crash-signal-bot.onrender.com",
   HISTORY_URL: "/api/history",
   LIVE_URL: "/api/live",
+
   REFRESH_MS: 60000,
-  REQUEST_TIMEOUT: 25000,
+  REQUEST_TIMEOUT: 90000,
+
   MIN_COEFFICIENT: 1.50,
   MIN_ROUNDS: 40,
   MIN_HITS: 2,
   MIN_PREPARATION_SECONDS: 60,
+
   WINDOWS: [10, 20, 30, 50, 100, 200, 500, 1000, 2000, 5000]
 };
 
 const $ = id => document.getElementById(id);
+
 let analysing = false;
 let nextEstimatedTime = null;
 let lastRoundTimestamp = null;
@@ -91,8 +96,7 @@ function parseTimestamp(value) {
   return null;
 }
 
-/* Normalisation des manches.
-   round_id permet d'éliminer les doublons. */
+/* NORMALISATION DES MANCHES */
 
 function normalizeRounds(input) {
   const source = Array.isArray(input) ? input : [];
@@ -153,7 +157,7 @@ function normalizeRounds(input) {
   });
 }
 
-/* Requête HTTP avec délai maximal */
+/* REQUÊTE HTTP AVEC DÉLAI MAXIMAL */
 
 async function fetchJSON(url) {
   const controller = new AbortController();
@@ -181,7 +185,9 @@ async function fetchJSON(url) {
 
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error("Délai de connexion dépassé");
+      throw new Error(
+        "Délai dépassé après 90 secondes. Render ou sa source de données ne répond pas."
+      );
     }
 
     throw error;
@@ -191,7 +197,7 @@ async function fetchJSON(url) {
   }
 }
 
-/* ARCHIVE OBLIGATOIRE */
+/* ARCHIVE GITHUB OBLIGATOIRE */
 
 async function getArchive() {
   const url =
@@ -650,8 +656,7 @@ async function runAnalysis() {
       "Chargement de l'archive obligatoire..."
     );
 
-    /* L'archive est obligatoire.
-       Si elle échoue, aucune analyse partielle ne la remplace. */
+    /* L'archive est obligatoire. */
 
     const archiveData = await getArchive();
 
@@ -659,7 +664,8 @@ async function runAnalysis() {
       archiveData.rounds
     );
 
-    /* Les deux appels Render sont indépendants. */
+    /* Les deux appels Render sont indépendants.
+       Le délai maximal est de 90 secondes pour chacun. */
 
     const [historyResult, liveResult] =
       await Promise.allSettled([
@@ -843,6 +849,12 @@ function initialize() {
     CONFIG.RENDER_BASE
   );
 
+  console.log(
+    "Délai maximal Render :",
+    CONFIG.REQUEST_TIMEOUT / 1000,
+    "secondes"
+  );
+
   runAnalysis();
 
   setInterval(
@@ -863,4 +875,4 @@ if (document.readyState === "loading") {
   );
 } else {
   initialize();
-   }
+}
