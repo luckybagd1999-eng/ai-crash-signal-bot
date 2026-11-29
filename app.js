@@ -4,25 +4,24 @@
 /* =========================================
    AI CRASH SIGNAL BOT
    LUCKY JET - ADAPTIVE INTELLIGENCE
+   ARCHIVE GITHUB PAGES
    ANALYSE STATISTIQUE SANS NEMOTRON
 ========================================= */
 
 const CONFIG = {
-  ARCHIVE_URLS: [
-    "https://cdn.jsdelivr.net/gh/luckybagd1999-eng/ai-crash-signal-bot@main/data/lucky_jet_history.json",
-    "https://raw.githubusercontent.com/luckybagd1999-eng/ai-crash-signal-bot/main/data/lucky_jet_history.json"
-  ],
+  ARCHIVE_URL: "./data/lucky_jet_history.json",
 
   REFRESH_MS: 60000,
+  REQUEST_TIMEOUT: 30000,
+
   MIN_COEFFICIENT: 1.50,
   MIN_ROUNDS: 40,
   MIN_HITS: 2,
   MIN_PREPARATION_SECONDS: 60,
-  REQUEST_TIMEOUT: 25000,
 
   WINDOWS: [
-    10, 20, 30, 50, 100, 200, 500,
-    1000, 2000, 5000
+    10, 20, 30, 50, 100, 200,
+    500, 1000, 2000, 5000
   ]
 };
 
@@ -37,8 +36,8 @@ let lastRoundTimestamp = null;
 ========================================= */
 
 function setText(id, value) {
-  const el = $(id);
-  if (el) el.textContent = value;
+  const element = $(id);
+  if (element) element.textContent = value;
 }
 
 function clamp(value, min, max) {
@@ -66,6 +65,7 @@ function quantile(values, q) {
 
   const sorted = [...values].sort((a, b) => a - b);
   const position = (sorted.length - 1) * q;
+
   const low = Math.floor(position);
   const high = Math.ceil(position);
 
@@ -79,7 +79,7 @@ function standardDeviation(values) {
   const mean = average(values);
 
   return Math.sqrt(
-    average(values.map(v => (v - mean) ** 2))
+    average(values.map(value => (value - mean) ** 2))
   );
 }
 
@@ -88,11 +88,10 @@ function formatMultiplier(value) {
 }
 
 /* =========================================
-   LECTURE DE L'ARCHIVE
-   ESSAI DE PLUSIEURS SOURCES
+   LECTURE DE L'ARCHIVE GITHUB PAGES
 ========================================= */
 
-async function fetchWithTimeout(url) {
+async function getHistory() {
   const controller = new AbortController();
 
   const timeout = setTimeout(
@@ -101,68 +100,50 @@ async function fetchWithTimeout(url) {
   );
 
   try {
+    const url =
+      CONFIG.ARCHIVE_URL +
+      "?nocache=" + Date.now();
+
     const response = await fetch(url, {
       method: "GET",
-      mode: "cors",
       headers: {
-        "Accept": "application/json",
-        "Cache-Control": "no-cache",
-        "Pragma": "no-cache"
+        "Accept": "application/json"
       },
       cache: "no-store",
       signal: controller.signal
     });
 
     if (!response.ok) {
-      throw new Error("HTTP " + response.status);
+      throw new Error(
+        "Erreur HTTP " + response.status +
+        " lors du chargement de l'archive."
+      );
     }
 
-    return await response.json();
+    const archive = await response.json();
+
+    if (!archive || !Array.isArray(archive.rounds)) {
+      throw new Error("Format de l'archive invalide.");
+    }
+
+    console.log(
+      "Archive chargée :",
+      archive.rounds.length,
+      "manches"
+    );
+
+    return archive;
+
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Délai de chargement dépassé.");
+    }
+
+    throw error;
 
   } finally {
     clearTimeout(timeout);
   }
-}
-
-async function getHistory() {
-  const errors = [];
-
-  for (const baseURL of CONFIG.ARCHIVE_URLS) {
-    try {
-      const separator = baseURL.includes("?") ? "&" : "?";
-
-      const freshURL =
-        baseURL + separator + "nocache=" + Date.now();
-
-      const archive = await fetchWithTimeout(freshURL);
-
-      if (!archive || !Array.isArray(archive.rounds)) {
-        throw new Error("Format de l'archive invalide.");
-      }
-
-      console.log(
-        "Archive actualisée :",
-        archive.rounds.length,
-        "manches"
-      );
-
-      return archive;
-
-    } catch (error) {
-      console.warn(
-        "Source indisponible :",
-        baseURL,
-        error.message
-      );
-
-      errors.push(error.message);
-    }
-  }
-
-  throw new Error(
-    "Impossible de charger l'archive GitHub. " +
-    errors.join(" | ")
-  );
 }
 
 /* =========================================
@@ -173,14 +154,15 @@ function normalizeRounds(data) {
   const unique = new Map();
 
   for (const round of data.rounds) {
-    const multiplier = Number(
+    const rawMultiplier =
       round.multiplier ??
       round.coefficient ??
       round.crash_point ??
       round.crashPoint ??
       round.result ??
-      round.value
-    );
+      round.value;
+
+    const multiplier = Number(rawMultiplier);
 
     if (!Number.isFinite(multiplier) || multiplier < 1) {
       continue;
@@ -201,7 +183,6 @@ function normalizeRounds(data) {
       if (timestamp < 100000000000) {
         timestamp *= 1000;
       }
-
     } else if (rawTimestamp) {
       const parsed = Date.parse(rawTimestamp);
 
@@ -232,11 +213,11 @@ function normalizeRounds(data) {
 }
 
 /* =========================================
-   ANALYSE DU RÉGIME
+   ANALYSE DU RÉGIME STATISTIQUE
 ========================================= */
 
 function analyseRegime(rounds) {
-  const values = rounds.map(r => r.multiplier);
+  const values = rounds.map(round => round.multiplier);
 
   const recent = values.slice(-20);
   const previous = values.slice(-40, -20);
@@ -253,11 +234,11 @@ function analyseRegime(rounds) {
   const previousMedian = median(previous);
 
   const recentRate =
-    recent.filter(v => v >= CONFIG.MIN_COEFFICIENT).length /
+    recent.filter(value => value >= CONFIG.MIN_COEFFICIENT).length /
     recent.length;
 
   const previousRate =
-    previous.filter(v => v >= CONFIG.MIN_COEFFICIENT).length /
+    previous.filter(value => value >= CONFIG.MIN_COEFFICIENT).length /
     previous.length;
 
   const recentVolatility = standardDeviation(recent);
@@ -292,18 +273,21 @@ function analyseRegime(rounds) {
 
   if (strongChange) {
     state = "CHANGEMENT IMPORTANT";
-    details =
-      "Variation importante détectée. Analyse récente prioritaire.";
+    details = "Variation importante détectée. Analyse récente prioritaire.";
   } else if (moderateChange) {
     state = "CHANGEMENT DÉTECTÉ";
-    details =
-      "Variation statistique détectée. Fenêtres réévaluées.";
+    details = "Variation statistique détectée. Fenêtres réévaluées.";
   }
 
   return {
     state,
     details,
-    strongChange
+    strongChange,
+    recentRate,
+    previousRate,
+    medianChange,
+    frequencyChange,
+    volatilityRatio
   };
 }
 
@@ -316,7 +300,7 @@ function evaluateWindow(rounds, size) {
 
   const sample = rounds
     .slice(-size)
-    .map(r => r.multiplier);
+    .map(round => round.multiplier);
 
   const successful = sample.filter(
     value => value >= CONFIG.MIN_COEFFICIENT
@@ -373,7 +357,7 @@ function evaluateWindow(rounds, size) {
 }
 
 /* =========================================
-   ANALYSE ADAPTATIVE
+   MOTEUR STATISTIQUE ADAPTATIF
 ========================================= */
 
 function adaptiveAnalysis(rounds) {
@@ -387,7 +371,9 @@ function adaptiveAnalysis(rounds) {
     return {
       valid: false,
       regime,
-      reason: "Aucune fenêtre suffisamment exploitable."
+      reason:
+        "Aucune fenêtre ne contient suffisamment de manches ayant atteint " +
+        formatMultiplier(CONFIG.MIN_COEFFICIENT) + "."
     };
   }
 
@@ -407,7 +393,6 @@ function adaptiveAnalysis(rounds) {
   if (best.score >= 75 && !regime.strongChange) {
     light = "GREEN";
     lightLabel = "VERT — STABILITÉ HISTORIQUE";
-
   } else if (best.score >= 50 && !regime.strongChange) {
     light = "ORANGE";
     lightLabel = "ORANGE — STABILITÉ MODÉRÉE";
@@ -430,12 +415,42 @@ function adaptiveAnalysis(rounds) {
 }
 
 /* =========================================
-   ESTIMATION HORAIRE
+   FEUX LUMINEUX
+========================================= */
+
+function updateTrafficLight(light, label) {
+  ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
+    const element = $(id);
+
+    if (element) {
+      element.classList.remove("active");
+    }
+  });
+
+  const mapping = {
+    GREEN: "lightGreen",
+    ORANGE: "lightOrange",
+    RED: "lightRed"
+  };
+
+  if (mapping[light]) {
+    const selected = $(mapping[light]);
+
+    if (selected) {
+      selected.classList.add("active");
+    }
+  }
+
+  setText("lightLabel", label);
+}
+
+/* =========================================
+   ESTIMATION HORAIRE INDICATIVE
 ========================================= */
 
 function analyseTime(rounds) {
   const timedRounds = rounds.filter(
-    r => Number.isFinite(r.timestamp)
+    round => Number.isFinite(round.timestamp)
   );
 
   if (timedRounds.length < 6) return null;
@@ -468,36 +483,6 @@ function analyseTime(rounds) {
 }
 
 /* =========================================
-   FEUX LUMINEUX
-========================================= */
-
-function updateTrafficLight(light, label) {
-  ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
-    const el = $(id);
-
-    if (el) {
-      el.classList.remove("active");
-    }
-  });
-
-  const mapping = {
-    GREEN: "lightGreen",
-    ORANGE: "lightOrange",
-    RED: "lightRed"
-  };
-
-  if (mapping[light]) {
-    const selected = $(mapping[light]);
-
-    if (selected) {
-      selected.classList.add("active");
-    }
-  }
-
-  setText("lightLabel", label);
-}
-
-/* =========================================
    AFFICHAGE SANS SIGNAL
 ========================================= */
 
@@ -519,10 +504,7 @@ function displayNoSignal(reason) {
 ========================================= */
 
 function displaySignal(stats, timing, totalRounds) {
-  setText(
-    "coefficient",
-    formatMultiplier(stats.central)
-  );
+  setText("coefficient", formatMultiplier(stats.central));
 
   setText(
     "range",
@@ -539,10 +521,7 @@ function displaySignal(stats, timing, totalRounds) {
     " · Archive : " + totalRounds
   );
 
-  updateTrafficLight(
-    stats.light,
-    stats.lightLabel
-  );
+  updateTrafficLight(stats.light, stats.lightLabel);
 
   if (timing) {
     if (
@@ -557,7 +536,6 @@ function displaySignal(stats, timing, totalRounds) {
     lastRoundTimestamp = timing.latestTimestamp;
 
     updateCountdown();
-
   } else {
     nextEstimatedTime = null;
     lastRoundTimestamp = null;
@@ -572,10 +550,7 @@ function displaySignal(stats, timing, totalRounds) {
 ========================================= */
 
 function displayAdaptation(stats, totalRounds) {
-  setText(
-    "adaptationStatus",
-    stats.regime.state
-  );
+  setText("adaptationStatus", stats.regime.state);
 
   let details =
     stats.regime.details +
@@ -586,7 +561,6 @@ function displayAdaptation(stats, totalRounds) {
       " Fenêtre retenue : " + stats.windowSize +
       " manches. Score descriptif : " +
       stats.score + "/100.";
-
   } else {
     details += " " + stats.reason;
   }
@@ -606,12 +580,12 @@ function updateCountdown() {
     Math.floor((nextEstimatedTime - Date.now()) / 1000)
   );
 
-  const h = Math.floor(remaining / 3600);
-  const m = Math.floor((remaining % 3600) / 60);
-  const s = remaining % 60;
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const seconds = remaining % 60;
 
-  const countdown = [h, m, s]
-    .map(v => String(v).padStart(2, "0"))
+  const countdown = [hours, minutes, seconds]
+    .map(value => String(value).padStart(2, "0"))
     .join(":");
 
   const time = new Date(nextEstimatedTime)
@@ -640,40 +614,27 @@ async function runAnalysis() {
   analysing = true;
 
   try {
-    setText(
-      "signalStatus",
-      "ACTUALISATION DE L'ARCHIVE..."
-    );
+    setText("signalStatus", "LECTURE DE L'ARCHIVE GITHUB...");
+    setText("adaptationStatus", "ANALYSE STATISTIQUE");
 
-    setText(
-      "adaptationStatus",
-      "ANALYSE STATISTIQUE"
-    );
+    setText("adaptationDetails", "Chargement de l'historique...");
 
     const data = await getHistory();
     const rounds = normalizeRounds(data);
 
-    console.log(
-      "Historique total chargé :",
-      rounds.length
-    );
+    console.log("Total manches archivées :", rounds.length);
 
     if (rounds.length < CONFIG.MIN_ROUNDS) {
       displayNoSignal(
         "Historique insuffisant : " +
-        rounds.length + "/" +
-        CONFIG.MIN_ROUNDS + " manches."
+        rounds.length + "/" + CONFIG.MIN_ROUNDS + " manches."
       );
 
-      setText(
-        "adaptationStatus",
-        "DONNÉES INSUFFISANTES"
-      );
+      setText("adaptationStatus", "DONNÉES INSUFFISANTES");
 
       setText(
         "adaptationDetails",
-        "Archive GitHub : " +
-        rounds.length + " manches."
+        "Archive GitHub : " + rounds.length + " manches."
       );
 
       return;
@@ -690,27 +651,24 @@ async function runAnalysis() {
 
     const timing = analyseTime(rounds);
 
-    displaySignal(
-      stats,
-      timing,
-      rounds.length
-    );
+    displaySignal(stats, timing, rounds.length);
 
-    console.log("ANALYSE TERMINÉE", {
+    console.log("AI CRASH FINAL ANALYSIS", {
       totalManches: rounds.length,
       coefficientCentral: stats.central,
       fourchette: [stats.low, stats.high],
       scoreDescriptif: stats.score,
       feu: stats.light,
-      fenetre: stats.windowSize
+      fenetre: stats.windowSize,
+      seuilMinimum: CONFIG.MIN_COEFFICIENT,
+      manchesAtteignantSeuil: stats.successfulCount,
+      tauxHistorique: stats.hitRate
     });
 
   } catch (error) {
     console.error("AI CRASH BOT :", error);
 
-    displayNoSignal(
-      "ERREUR : " + error.message
-    );
+    displayNoSignal("ERREUR : " + error.message);
 
     setText("adaptationStatus", "ERREUR");
     setText("adaptationDetails", error.message);
@@ -725,37 +683,20 @@ async function runAnalysis() {
 ========================================= */
 
 function initialize() {
-  console.log("AI CRASH SIGNAL BOT démarré.");
-  console.log("Source : archive GitHub.");
-  console.log("Nemotron : désactivé.");
+  console.log("AI CRASH ADAPTIVE INTELLIGENCE démarré.");
+  console.log("Source : archive GitHub Pages");
   console.log("Seuil minimum :", CONFIG.MIN_COEFFICIENT);
+  console.log("Fenêtres :", CONFIG.WINDOWS);
 
   runAnalysis();
 
   setInterval(updateCountdown, 1000);
-
-  // Actualisation de l'archive toutes les 60 secondes.
   setInterval(runAnalysis, CONFIG.REFRESH_MS);
-
-  // Actualisation lorsque l'utilisateur revient sur l'onglet.
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-      runAnalysis();
-    }
-  });
-
-  // Actualisation après une reconnexion Internet.
-  window.addEventListener("online", () => {
-    runAnalysis();
-  });
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener(
-    "DOMContentLoaded",
-    initialize
-  );
+  document.addEventListener("DOMContentLoaded", initialize);
 } else {
   initialize();
-}
+       }
    
