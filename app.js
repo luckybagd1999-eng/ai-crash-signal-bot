@@ -1,22 +1,28 @@
 
 "use strict";
 
-/* =========================================
+/* =====================================================
    AI CRASH SIGNAL BOT
    LUCKY JET - ADAPTIVE INTELLIGENCE
-   ARCHIVE GITHUB PAGES
-   ANALYSE STATISTIQUE SANS NEMOTRON
-========================================= */
+   ARCHIVE GITHUB + GAMEDATA365 LIVE
+   SANS NEMOTRON
+===================================================== */
 
 const CONFIG = {
   ARCHIVE_URL: "./data/lucky_jet_history.json",
 
+  API_BASE: "https://api.gamedata365.com",
+  GAME_ID: "lucky_jet",
+
+  HISTORY_LIMIT: 100,
+
   REFRESH_MS: 60000,
-  REQUEST_TIMEOUT: 30000,
+  REQUEST_TIMEOUT: 25000,
 
   MIN_COEFFICIENT: 1.50,
   MIN_ROUNDS: 40,
   MIN_HITS: 2,
+
   MIN_PREPARATION_SECONDS: 60,
 
   WINDOWS: [
@@ -25,15 +31,24 @@ const CONFIG = {
   ]
 };
 
+/* =====================================================
+   VARIABLES
+===================================================== */
+
 const $ = id => document.getElementById(id);
 
+let apiKey = "";
 let analysing = false;
+let refreshTimer = null;
+
 let nextEstimatedTime = null;
 let lastRoundTimestamp = null;
 
-/* =========================================
+let lastAnalysis = null;
+
+/* =====================================================
    OUTILS
-========================================= */
+===================================================== */
 
 function setText(id, value) {
   const element = $(id);
@@ -46,7 +61,9 @@ function clamp(value, min, max) {
 
 function average(values) {
   if (!values.length) return 0;
-  return values.reduce((a, b) => a + b, 0) / values.length;
+
+  return values.reduce((a, b) => a + b, 0) /
+    values.length;
 }
 
 function median(values) {
@@ -79,7 +96,7 @@ function standardDeviation(values) {
   const mean = average(values);
 
   return Math.sqrt(
-    average(values.map(value => (value - mean) ** 2))
+    average(values.map(v => (v - mean) ** 2))
   );
 }
 
@@ -87,73 +104,288 @@ function formatMultiplier(value) {
   return Number(value).toFixed(2) + "x";
 }
 
-/* =========================================
-   LECTURE DE L'ARCHIVE GITHUB PAGES
-========================================= */
+function parseTimestamp(value) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
 
-async function getHistory() {
+  if (typeof value === "number" || /^\d+$/.test(String(value))) {
+    let number = Number(value);
+
+    if (!Number.isFinite(number)) return null;
+
+    if (number < 100000000000) {
+      number *= 1000;
+    }
+
+    return number;
+  }
+
+  const parsed = Date.parse(value);
+
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function timeoutSignal(milliseconds) {
   const controller = new AbortController();
 
-  const timeout = setTimeout(
+  const timer = setTimeout(
     () => controller.abort(),
-    CONFIG.REQUEST_TIMEOUT
+    milliseconds
   );
 
-  try {
-    const url =
-      CONFIG.ARCHIVE_URL +
-      "?nocache=" + Date.now();
+  return {
+    signal: controller.signal,
+    clear: () => clearTimeout(timer)
+  };
+}
 
+/* =====================================================
+   INTERFACE API
+   LE CHAMP EST CRÉÉ AUTOMATIQUEMENT
+===================================================== */
+
+function createApiInterface() {
+  if ($("apiConnection")) return;
+
+  const panel = document.createElement("section");
+
+  panel.id = "apiConnection";
+
+  panel.style.cssText = `
+    background:#101d33;
+    border:1px solid #2a4168;
+    border-radius:14px;
+    padding:15px;
+    margin-bottom:15px;
+  `;
+
+  panel.innerHTML = `
+    <div style="
+      color:#7db6ff;
+      font-size:13px;
+      font-weight:bold;
+      margin-bottom:10px;
+      text-align:center;
+    ">
+      CONNEXION GAMEDATA365
+    </div>
+
+    <input
+      id="apiKey"
+      type="password"
+      autocomplete="off"
+      placeholder="Entre ta clé API GameData365"
+      style="
+        width:100%;
+        padding:13px;
+        border-radius:8px;
+        border:1px solid #354d70;
+        background:#0b1629;
+        color:white;
+        font-size:14px;
+        box-sizing:border-box;
+      "
+    >
+
+    <button
+      id="analyze"
+      type="button"
+      style="
+        width:100%;
+        margin-top:10px;
+        padding:13px;
+        border:0;
+        border-radius:8px;
+        background:#1676df;
+        color:white;
+        font-weight:bold;
+        font-size:14px;
+      "
+    >
+      CONNECTER ET ANALYSER
+    </button>
+
+    <div
+      id="apiStatus"
+      style="
+        color:#91a6c9;
+        font-size:11px;
+        text-align:center;
+        margin-top:10px;
+        line-height:1.5;
+      "
+    >
+      La clé API n'est pas encore connectée.
+    </div>
+  `;
+
+  const dashboard = document.querySelector(".dashboard");
+  const mainPanel = document.querySelector(".panel");
+
+  if (dashboard && mainPanel) {
+    dashboard.insertBefore(panel, mainPanel);
+  } else {
+    document.body.prepend(panel);
+  }
+
+  $("analyze").addEventListener("click", () => {
+    const enteredKey = $("apiKey").value.trim();
+
+    if (!enteredKey) {
+      setText("apiStatus", "Entre d'abord ta clé API.");
+      return;
+    }
+
+    apiKey = enteredKey;
+
+    runAnalysis();
+  });
+}
+
+/* =====================================================
+   REQUÊTES HTTP
+===================================================== */
+
+async function fetchJSON(url, headers = {}) {
+  const request = timeoutSignal(CONFIG.REQUEST_TIMEOUT);
+
+  try {
     const response = await fetch(url, {
       method: "GET",
       headers: {
-        "Accept": "application/json"
+        "Accept": "application/json",
+        ...headers
       },
       cache: "no-store",
-      signal: controller.signal
+      credentials: "omit",
+      signal: request.signal
     });
 
     if (!response.ok) {
+      throw new Error("HTTP " + response.status);
+    }
+
+    const data = await response.json();
+
+    if (data.status === "error") {
       throw new Error(
-        "Erreur HTTP " + response.status +
-        " lors du chargement de l'archive."
+        data.message || data.error || "Erreur API"
       );
     }
 
-    const archive = await response.json();
-
-    if (!archive || !Array.isArray(archive.rounds)) {
-      throw new Error("Format de l'archive invalide.");
-    }
-
-    console.log(
-      "Archive chargée :",
-      archive.rounds.length,
-      "manches"
-    );
-
-    return archive;
+    return data;
 
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error("Délai de chargement dépassé.");
+      throw new Error("Délai de connexion dépassé.");
     }
 
     throw error;
 
   } finally {
-    clearTimeout(timeout);
+    request.clear();
   }
 }
 
-/* =========================================
-   NORMALISATION DES MANCHES
-========================================= */
+/* =====================================================
+   SOURCE 1 : ARCHIVE GITHUB PERMANENTE
+===================================================== */
 
-function normalizeRounds(data) {
-  const unique = new Map();
+async function getArchive() {
+  const url =
+    CONFIG.ARCHIVE_URL +
+    "?nocache=" + Date.now();
 
-  for (const round of data.rounds) {
+  const data = await fetchJSON(url);
+
+  if (!data || !Array.isArray(data.rounds)) {
+    throw new Error("Format de l'archive GitHub invalide.");
+  }
+
+  return data;
+}
+
+/* =====================================================
+   SOURCE 2 : HISTORIQUE GAMEDATA365
+===================================================== */
+
+async function getRecentHistory() {
+  if (!apiKey) {
+    throw new Error("Clé GameData365 absente.");
+  }
+
+  const params = new URLSearchParams({
+    game: CONFIG.GAME_ID,
+    limit: String(CONFIG.HISTORY_LIMIT)
+  });
+
+  const url =
+    CONFIG.API_BASE +
+    "/v1/crash/history?" +
+    params.toString();
+
+  const data = await fetchJSON(url, {
+    "X-API-Key": apiKey
+  });
+
+  if (!Array.isArray(data.rounds)) {
+    throw new Error("Historique GameData365 invalide.");
+  }
+
+  return data.rounds;
+}
+
+/* =====================================================
+   SOURCE 3 : DONNÉES LIVE GAMEDATA365
+===================================================== */
+
+async function getLiveData() {
+  if (!apiKey) {
+    throw new Error("Clé GameData365 absente.");
+  }
+
+  const url = CONFIG.API_BASE + "/v1/crash/live";
+
+  const data = await fetchJSON(url, {
+    "X-API-Key": apiKey
+  });
+
+  let games = [];
+
+  if (Array.isArray(data.games)) {
+    games = data.games;
+  } else if (data.games && typeof data.games === "object") {
+    games = Object.values(data.games);
+  }
+
+  const game = games.find(item =>
+    String(item.game_id || "").toLowerCase() ===
+    CONFIG.GAME_ID
+  );
+
+  if (!game) {
+    throw new Error("Lucky Jet absent du flux Live.");
+  }
+
+  return {
+    game,
+    latest: game.latest || null,
+    stale: Boolean(game.stale),
+    ageSeconds: game.age_seconds ?? null
+  };
+}
+
+/* =====================================================
+   NORMALISATION DES DONNÉES
+===================================================== */
+
+function normalizeRounds(rounds, source) {
+  const result = [];
+
+  if (!Array.isArray(rounds)) return result;
+
+  rounds.forEach((round, index) => {
     const rawMultiplier =
       round.multiplier ??
       round.coefficient ??
@@ -165,7 +397,7 @@ function normalizeRounds(data) {
     const multiplier = Number(rawMultiplier);
 
     if (!Number.isFinite(multiplier) || multiplier < 1) {
-      continue;
+      return;
     }
 
     const rawTimestamp =
@@ -175,49 +407,82 @@ function normalizeRounds(data) {
       round.date ??
       round.time;
 
-    let timestamp = null;
+    const timestamp = parseTimestamp(rawTimestamp);
 
-    if (typeof rawTimestamp === "number") {
-      timestamp = rawTimestamp;
+    const rawId =
+      round.round_id ??
+      round.roundId ??
+      round.id ??
+      round.game_round_id;
 
-      if (timestamp < 100000000000) {
-        timestamp *= 1000;
-      }
-    } else if (rawTimestamp) {
-      const parsed = Date.parse(rawTimestamp);
+    let id;
 
-      if (Number.isFinite(parsed)) {
-        timestamp = parsed;
-      }
+    if (rawId !== undefined && rawId !== null) {
+      id = String(rawId);
+    } else if (timestamp !== null) {
+      id = timestamp + "-" + multiplier;
+    } else {
+      id = source + "-unknown-" + index;
     }
 
-    const id = round.round_id
-      ? String(round.round_id)
-      : String(timestamp || "") + "-" + multiplier;
+    result.push({
+      id,
+      multiplier,
+      timestamp,
+      source
+    });
+  });
 
-    if (!unique.has(id)) {
-      unique.set(id, {
-        multiplier,
-        timestamp
-      });
+  return result;
+}
+
+/* =====================================================
+   FUSION DES TROIS SOURCES
+===================================================== */
+
+function mergeHistory(archiveRounds, apiRounds) {
+  const merged = new Map();
+
+  for (const round of archiveRounds) {
+    merged.set(round.id, round);
+  }
+
+  let addedFromAPI = 0;
+
+  for (const round of apiRounds) {
+    if (!merged.has(round.id)) {
+      merged.set(round.id, round);
+      addedFromAPI++;
     }
   }
 
-  return [...unique.values()].sort((a, b) => {
-    if (a.timestamp && b.timestamp) {
+  const result = [...merged.values()];
+
+  result.sort((a, b) => {
+    if (a.timestamp !== null && b.timestamp !== null) {
       return a.timestamp - b.timestamp;
     }
 
+    if (a.timestamp !== null) return -1;
+    if (b.timestamp !== null) return 1;
+
     return 0;
   });
+
+  return {
+    rounds: result,
+    archiveCount: archiveRounds.length,
+    apiCount: apiRounds.length,
+    addedFromAPI
+  };
 }
 
-/* =========================================
-   ANALYSE DU RÉGIME STATISTIQUE
-========================================= */
+/* =====================================================
+   RÉGIME STATISTIQUE
+===================================================== */
 
 function analyseRegime(rounds) {
-  const values = rounds.map(round => round.multiplier);
+  const values = rounds.map(r => r.multiplier);
 
   const recent = values.slice(-20);
   const previous = values.slice(-40, -20);
@@ -234,11 +499,11 @@ function analyseRegime(rounds) {
   const previousMedian = median(previous);
 
   const recentRate =
-    recent.filter(value => value >= CONFIG.MIN_COEFFICIENT).length /
+    recent.filter(v => v >= CONFIG.MIN_COEFFICIENT).length /
     recent.length;
 
   const previousRate =
-    previous.filter(value => value >= CONFIG.MIN_COEFFICIENT).length /
+    previous.filter(v => v >= CONFIG.MIN_COEFFICIENT).length /
     previous.length;
 
   const recentVolatility = standardDeviation(recent);
@@ -269,14 +534,16 @@ function analyseRegime(rounds) {
     volatilityRatio <= 0.65;
 
   let state = "STABLE";
-  let details = "Distribution historique relativement stable.";
+  let details = "Distribution statistique relativement stable.";
 
   if (strongChange) {
     state = "CHANGEMENT IMPORTANT";
-    details = "Variation importante détectée. Analyse récente prioritaire.";
+    details =
+      "Variation importante détectée. Analyse récente prioritaire.";
   } else if (moderateChange) {
     state = "CHANGEMENT DÉTECTÉ";
-    details = "Variation statistique détectée. Fenêtres réévaluées.";
+    details =
+      "Variation statistique détectée. Fenêtres réévaluées.";
   }
 
   return {
@@ -291,16 +558,16 @@ function analyseRegime(rounds) {
   };
 }
 
-/* =========================================
+/* =====================================================
    ÉVALUATION DES FENÊTRES
-========================================= */
+===================================================== */
 
 function evaluateWindow(rounds, size) {
   if (rounds.length < size) return null;
 
   const sample = rounds
     .slice(-size)
-    .map(round => round.multiplier);
+    .map(r => r.multiplier);
 
   const successful = sample.filter(
     value => value >= CONFIG.MIN_COEFFICIENT
@@ -315,8 +582,6 @@ function evaluateWindow(rounds, size) {
   const high = quantile(successful, 0.75);
 
   const hitRate = successful.length / sample.length;
-  const deviation = standardDeviation(successful);
-
   const relativeSpread = central > 0
     ? (high - low) / central
     : 1;
@@ -337,11 +602,26 @@ function evaluateWindow(rounds, size) {
     size >= 30 ? 75 :
     size >= 20 ? 65 : 55;
 
-  const score = Math.round(
-    frequencyScore * 0.45 +
+  /*
+    Bonus léger aux fenêtres récentes :
+    l'historique long reste exploité,
+    mais les changements récents comptent.
+  */
+
+  const recencyBonus =
+    size <= 20 ? 8 :
+    size <= 50 ? 6 :
+    size <= 100 ? 4 :
+    size <= 200 ? 2 : 0;
+
+  const score = Math.round(clamp(
+    frequencyScore * 0.40 +
     stabilityScore * 0.40 +
-    sampleQuality * 0.15
-  );
+    sampleQuality * 0.15 +
+    recencyBonus,
+    0,
+    100
+  ));
 
   return {
     size,
@@ -350,15 +630,14 @@ function evaluateWindow(rounds, size) {
     high,
     hitRate,
     successfulCount: successful.length,
-    deviation,
     stabilityScore,
     score
   };
 }
 
-/* =========================================
-   MOTEUR STATISTIQUE ADAPTATIF
-========================================= */
+/* =====================================================
+   MOTEUR ADAPTATIF
+===================================================== */
 
 function adaptiveAnalysis(rounds) {
   const regime = analyseRegime(rounds);
@@ -371,9 +650,7 @@ function adaptiveAnalysis(rounds) {
     return {
       valid: false,
       regime,
-      reason:
-        "Aucune fenêtre ne contient suffisamment de manches ayant atteint " +
-        formatMultiplier(CONFIG.MIN_COEFFICIENT) + "."
+      reason: "Aucune fenêtre statistique exploitable."
     };
   }
 
@@ -392,7 +669,7 @@ function adaptiveAnalysis(rounds) {
 
   if (best.score >= 75 && !regime.strongChange) {
     light = "GREEN";
-    lightLabel = "VERT — STABILITÉ HISTORIQUE";
+    lightLabel = "VERT — STABILITÉ STATISTIQUE";
   } else if (best.score >= 50 && !regime.strongChange) {
     light = "ORANGE";
     lightLabel = "ORANGE — STABILITÉ MODÉRÉE";
@@ -414,43 +691,13 @@ function adaptiveAnalysis(rounds) {
   };
 }
 
-/* =========================================
-   FEUX LUMINEUX
-========================================= */
-
-function updateTrafficLight(light, label) {
-  ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
-    const element = $(id);
-
-    if (element) {
-      element.classList.remove("active");
-    }
-  });
-
-  const mapping = {
-    GREEN: "lightGreen",
-    ORANGE: "lightOrange",
-    RED: "lightRed"
-  };
-
-  if (mapping[light]) {
-    const selected = $(mapping[light]);
-
-    if (selected) {
-      selected.classList.add("active");
-    }
-  }
-
-  setText("lightLabel", label);
-}
-
-/* =========================================
-   ESTIMATION HORAIRE INDICATIVE
-========================================= */
+/* =====================================================
+   ANALYSE DES HORAIRES
+===================================================== */
 
 function analyseTime(rounds) {
   const timedRounds = rounds.filter(
-    round => Number.isFinite(round.timestamp)
+    r => Number.isFinite(r.timestamp)
   );
 
   if (timedRounds.length < 6) return null;
@@ -482,9 +729,73 @@ function analyseTime(rounds) {
   };
 }
 
-/* =========================================
+/* =====================================================
+   FEUX STATISTIQUES
+===================================================== */
+
+function updateTrafficLight(light, label) {
+  ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
+    const element = $(id);
+
+    if (element) {
+      element.classList.remove("active");
+    }
+  });
+
+  const mapping = {
+    GREEN: "lightGreen",
+    ORANGE: "lightOrange",
+    RED: "lightRed"
+  };
+
+  const selected = $(mapping[light]);
+
+  if (selected) {
+    selected.classList.add("active");
+  }
+
+  setText("lightLabel", label);
+}
+
+/* =====================================================
+   COMPTE À REBOURS
+===================================================== */
+
+function updateCountdown() {
+  if (!nextEstimatedTime) return;
+
+  const remaining = Math.max(
+    0,
+    Math.floor((nextEstimatedTime - Date.now()) / 1000)
+  );
+
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const seconds = remaining % 60;
+
+  const countdown = [hours, minutes, seconds]
+    .map(v => String(v).padStart(2, "0"))
+    .join(":");
+
+  const time = new Date(nextEstimatedTime)
+    .toLocaleTimeString("fr-FR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    });
+
+  setText("estimatedTime", time);
+
+  setText(
+    "countdown",
+    remaining === 0 ? "ÉCHÉANCE" : countdown
+  );
+}
+
+/* =====================================================
    AFFICHAGE SANS SIGNAL
-========================================= */
+===================================================== */
 
 function displayNoSignal(reason) {
   nextEstimatedTime = null;
@@ -499,11 +810,11 @@ function displayNoSignal(reason) {
   updateTrafficLight("NONE", "AUCUN CANDIDAT");
 }
 
-/* =========================================
-   AFFICHAGE DU SIGNAL ACTUEL
-========================================= */
+/* =====================================================
+   AFFICHAGE DU SIGNAL
+===================================================== */
 
-function displaySignal(stats, timing, totalRounds) {
+function displaySignal(stats, timing, counts, live) {
   setText("coefficient", formatMultiplier(stats.central));
 
   setText(
@@ -513,15 +824,25 @@ function displaySignal(stats, timing, totalRounds) {
     formatMultiplier(stats.high)
   );
 
+  updateTrafficLight(stats.light, stats.lightLabel);
+
+  let liveLabel = "LIVE INDISPONIBLE";
+
+  if (live) {
+    if (live.stale) {
+      liveLabel = "LIVE ANCIEN";
+    } else {
+      liveLabel = "LIVE CONNECTÉ";
+    }
+  }
+
   setText(
     "signalStatus",
-    "Analyse de " + stats.successfulCount +
-    " manches ≥ " + formatMultiplier(CONFIG.MIN_COEFFICIENT) +
-    " · Fenêtre " + stats.windowSize +
-    " · Archive : " + totalRounds
+    "Archive : " + counts.archiveCount +
+    " · Historique API : " + counts.apiCount +
+    " · Fusion : " + counts.total +
+    " manches · " + liveLabel
   );
-
-  updateTrafficLight(stats.light, stats.lightLabel);
 
   if (timing) {
     if (
@@ -545,96 +866,165 @@ function displaySignal(stats, timing, totalRounds) {
   }
 }
 
-/* =========================================
+/* =====================================================
    ADAPTATION AUTOMATIQUE
-========================================= */
+===================================================== */
 
-function displayAdaptation(stats, totalRounds) {
+function displayAdaptation(stats, counts, live, apiError) {
   setText("adaptationStatus", stats.regime.state);
 
-  let details =
-    stats.regime.details +
-    " Historique total : " + totalRounds + " manches.";
+  let details = stats.regime.details;
+
+  details +=
+    " Historique fusionné : " + counts.total +
+    " manches. Archive : " + counts.archiveCount +
+    ". API récente : " + counts.apiCount + ".";
 
   if (stats.valid) {
     details +=
       " Fenêtre retenue : " + stats.windowSize +
-      " manches. Score descriptif : " +
-      stats.score + "/100.";
-  } else {
-    details += " " + stats.reason;
+      ". Score descriptif : " + stats.score + "/100.";
+  }
+
+  if (live) {
+    details += live.stale
+      ? " Flux Live signalé comme ancien."
+      : " Flux Live reçu.";
+  }
+
+  if (apiError) {
+    details += " Attention : " + apiError;
   }
 
   setText("adaptationDetails", details);
 }
 
-/* =========================================
-   COMPTE À REBOURS
-========================================= */
-
-function updateCountdown() {
-  if (!nextEstimatedTime) return;
-
-  const remaining = Math.max(
-    0,
-    Math.floor((nextEstimatedTime - Date.now()) / 1000)
-  );
-
-  const hours = Math.floor(remaining / 3600);
-  const minutes = Math.floor((remaining % 3600) / 60);
-  const seconds = remaining % 60;
-
-  const countdown = [hours, minutes, seconds]
-    .map(value => String(value).padStart(2, "0"))
-    .join(":");
-
-  const time = new Date(nextEstimatedTime)
-    .toLocaleTimeString("fr-FR", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false
-    });
-
-  setText("estimatedTime", time);
-
-  setText(
-    "countdown",
-    remaining === 0 ? "ÉCHÉANCE" : countdown
-  );
-}
-
-/* =========================================
+/* =====================================================
    ANALYSE PRINCIPALE
-========================================= */
+===================================================== */
 
 async function runAnalysis() {
   if (analysing) return;
 
   analysing = true;
 
+  setText("signalStatus", "CHARGEMENT DES TROIS SOURCES...");
+  setText("adaptationStatus", "ANALYSE EN COURS");
+
   try {
-    setText("signalStatus", "LECTURE DE L'ARCHIVE GITHUB...");
-    setText("adaptationStatus", "ANALYSE STATISTIQUE");
+    
+    /*
+      L'archive est obligatoire.
+      Les deux appels GameData365 sont indépendants.
+      Une panne API ne détruit pas l'analyse historique.
+    */
 
-    setText("adaptationDetails", "Chargement de l'historique...");
+    const archivePromise = getArchive();
 
-    const data = await getHistory();
-    const rounds = normalizeRounds(data);
+    let historyPromise;
+    let livePromise;
 
-    console.log("Total manches archivées :", rounds.length);
+    if (apiKey) {
+      historyPromise = getRecentHistory();
+      livePromise = getLiveData();
+    } else {
+      historyPromise = Promise.reject(
+        new Error("Clé API non renseignée.")
+      );
+
+      livePromise = Promise.reject(
+        new Error("Clé API non renseignée.")
+      );
+    }
+
+    const archiveResult = await archivePromise;
+
+    const [historyResult, liveResult] = await Promise.allSettled([
+      historyPromise,
+      livePromise
+    ]);
+
+    const archiveRounds = normalizeRounds(
+      archiveResult.rounds,
+      "archive"
+    );
+
+    let apiRounds = [];
+    let live = null;
+    let apiError = null;
+
+    if (historyResult.status === "fulfilled") {
+      apiRounds = normalizeRounds(
+        historyResult.value,
+        "gamedata365"
+      );
+    } else {
+      apiError = historyResult.reason.message;
+    }
+
+    if (liveResult.status === "fulfilled") {
+      live = liveResult.value;
+    } else {
+      apiError = apiError
+        ? apiError + " / Live : " + liveResult.reason.message
+        : "Live : " + liveResult.reason.message;
+    }
+
+    /*
+      Ajouter le résultat Live uniquement s'il possède
+      un identifiant ou un horodatage exploitable.
+    */
+
+    if (live && live.latest) {
+      const latest = live.latest;
+
+      const hasIdentity =
+        latest.round_id !== undefined ||
+        latest.roundId !== undefined ||
+        latest.id !== undefined ||
+        latest.timestamp !== undefined ||
+        latest.created_at !== undefined;
+
+      if (hasIdentity) {
+        const liveRound = normalizeRounds(
+          [latest],
+          "live"
+        );
+
+        apiRounds = apiRounds.concat(liveRound);
+      }
+    }
+
+    const merged = mergeHistory(
+      archiveRounds,
+      apiRounds
+    );
+
+    const rounds = merged.rounds;
+
+    const counts = {
+      archiveCount: archiveRounds.length,
+      apiCount: apiRounds.length,
+      total: rounds.length
+    };
+
+    console.log("ARCHIVE GITHUB :", counts.archiveCount);
+    console.log("GAMEDATA365 :", counts.apiCount);
+    console.log("HISTORIQUE FUSIONNÉ :", counts.total);
+    console.log("NOUVELLES MANCHES API :", merged.addedFromAPI);
+    console.log("LIVE :", live);
 
     if (rounds.length < CONFIG.MIN_ROUNDS) {
       displayNoSignal(
         "Historique insuffisant : " +
-        rounds.length + "/" + CONFIG.MIN_ROUNDS + " manches."
+        rounds.length + "/" + CONFIG.MIN_ROUNDS
       );
 
       setText("adaptationStatus", "DONNÉES INSUFFISANTES");
 
       setText(
         "adaptationDetails",
-        "Archive GitHub : " + rounds.length + " manches."
+        "Archive et API ne fournissent pas assez de manches."
       );
 
       return;
@@ -642,7 +1032,7 @@ async function runAnalysis() {
 
     const stats = adaptiveAnalysis(rounds);
 
-    displayAdaptation(stats, rounds.length);
+    displayAdaptation(stats, counts, live, apiError);
 
     if (!stats.valid) {
       displayNoSignal(stats.reason);
@@ -651,52 +1041,103 @@ async function runAnalysis() {
 
     const timing = analyseTime(rounds);
 
-    displaySignal(stats, timing, rounds.length);
+    displaySignal(stats, timing, counts, live);
 
-    console.log("AI CRASH FINAL ANALYSIS", {
-      totalManches: rounds.length,
-      coefficientCentral: stats.central,
-      fourchette: [stats.low, stats.high],
-      scoreDescriptif: stats.score,
-      feu: stats.light,
-      fenetre: stats.windowSize,
-      seuilMinimum: CONFIG.MIN_COEFFICIENT,
-      manchesAtteignantSeuil: stats.successfulCount,
-      tauxHistorique: stats.hitRate
+    lastAnalysis = {
+      rounds,
+      stats,
+      counts,
+      live
+    };
+
+    console.log("ANALYSE FINALE :", {
+      archive: counts.archiveCount,
+      api: counts.apiCount,
+      total: counts.total,
+      central: stats.central,
+      range: [stats.low, stats.high],
+      window: stats.windowSize,
+      score: stats.score,
+      light: stats.light,
+      regime: stats.regime.state
     });
+
+    if ($("apiStatus")) {
+      if (apiError) {
+        setText(
+          "apiStatus",
+          "Archive OK. Connexion GameData365 partielle : " + apiError
+        );
+      } else {
+        setText(
+          "apiStatus",
+          "GameData365 connecté · Archive et Live actualisés."
+        );
+      }
+    }
 
   } catch (error) {
     console.error("AI CRASH BOT :", error);
 
-    displayNoSignal("ERREUR : " + error.message);
+    displayNoSignal(
+      "ERREUR : " + error.message
+    );
 
     setText("adaptationStatus", "ERREUR");
     setText("adaptationDetails", error.message);
+
+    if ($("apiStatus")) {
+      setText("apiStatus", error.message);
+    }
 
   } finally {
     analysing = false;
   }
 }
 
-/* =========================================
+/* =====================================================
    INITIALISATION
-========================================= */
+===================================================== */
 
 function initialize() {
-  console.log("AI CRASH ADAPTIVE INTELLIGENCE démarré.");
-  console.log("Source : archive GitHub Pages");
-  console.log("Seuil minimum :", CONFIG.MIN_COEFFICIENT);
-  console.log("Fenêtres :", CONFIG.WINDOWS);
+  createApiInterface();
 
-  runAnalysis();
+  console.log("AI CRASH SIGNAL BOT démarré.");
+  console.log("Source 1 : archive GitHub permanente.");
+  console.log("Source 2 : historique GameData365.");
+  console.log("Source 3 : GameData365 Live.");
+  console.log("Seuil minimum :", CONFIG.MIN_COEFFICIENT);
+
+  setText(
+    "signalStatus",
+    "En attente de la connexion GameData365."
+  );
+
+  setText(
+    "adaptationStatus",
+    "EN ATTENTE"
+  );
+
+  setText(
+    "adaptationDetails",
+    "Connecte la clé API pour lancer l'analyse combinée."
+  );
 
   setInterval(updateCountdown, 1000);
-  setInterval(runAnalysis, CONFIG.REFRESH_MS);
+
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+  }
+
+  refreshTimer = setInterval(() => {
+    if (apiKey) {
+      runAnalysis();
+    }
+  }, CONFIG.REFRESH_MS);
 }
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initialize);
 } else {
   initialize();
-       }
-   
+}
