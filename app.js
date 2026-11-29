@@ -3,20 +3,22 @@
 
 /* =========================================
    AI CRASH SIGNAL BOT
-   LUCKY JET - ARCHIVE GITHUB
+   LUCKY JET - ADAPTIVE INTELLIGENCE
    ANALYSE STATISTIQUE SANS NEMOTRON
 ========================================= */
 
 const CONFIG = {
-  ARCHIVE_URL:
-    "https://raw.githubusercontent.com/luckybagd1999-eng/ai-crash-signal-bot/main/data/lucky_jet_history.json",
+  ARCHIVE_URLS: [
+    "https://cdn.jsdelivr.net/gh/luckybagd1999-eng/ai-crash-signal-bot@main/data/lucky_jet_history.json",
+    "https://raw.githubusercontent.com/luckybagd1999-eng/ai-crash-signal-bot/main/data/lucky_jet_history.json"
+  ],
 
   REFRESH_MS: 60000,
   MIN_COEFFICIENT: 1.50,
   MIN_ROUNDS: 40,
   MIN_HITS: 2,
   MIN_PREPARATION_SECONDS: 60,
-  REQUEST_TIMEOUT: 30000,
+  REQUEST_TIMEOUT: 25000,
 
   WINDOWS: [
     10, 20, 30, 50, 100, 200, 500,
@@ -29,7 +31,10 @@ const $ = id => document.getElementById(id);
 let analysing = false;
 let nextEstimatedTime = null;
 let lastRoundTimestamp = null;
-let lastArchiveCount = 0;
+
+/* =========================================
+   OUTILS
+========================================= */
 
 function setText(id, value) {
   const el = $(id);
@@ -49,23 +54,23 @@ function median(values) {
   if (!values.length) return 0;
 
   const sorted = [...values].sort((a, b) => a - b);
-  const n = sorted.length;
+  const middle = Math.floor(sorted.length / 2);
 
-  return n % 2
-    ? sorted[Math.floor(n / 2)]
-    : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  return sorted.length % 2
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 function quantile(values, q) {
   if (!values.length) return 0;
 
   const sorted = [...values].sort((a, b) => a - b);
-  const p = (sorted.length - 1) * q;
-  const low = Math.floor(p);
-  const high = Math.ceil(p);
+  const position = (sorted.length - 1) * q;
+  const low = Math.floor(position);
+  const high = Math.ceil(position);
 
   return sorted[low] +
-    (sorted[high] - sorted[low]) * (p - low);
+    (sorted[high] - sorted[low]) * (position - low);
 }
 
 function standardDeviation(values) {
@@ -83,10 +88,11 @@ function formatMultiplier(value) {
 }
 
 /* =========================================
-   LECTURE SANS CACHE DE L'ARCHIVE GITHUB
+   LECTURE DE L'ARCHIVE
+   ESSAI DE PLUSIEURS SOURCES
 ========================================= */
 
-async function getHistory() {
+async function fetchWithTimeout(url) {
   const controller = new AbortController();
 
   const timeout = setTimeout(
@@ -95,14 +101,9 @@ async function getHistory() {
   );
 
   try {
-    // Nouvelle URL à chaque lecture pour éviter le cache.
-    const freshURL =
-      CONFIG.ARCHIVE_URL +
-      "?nocache=" +
-      Date.now();
-
-    const response = await fetch(freshURL, {
+    const response = await fetch(url, {
       method: "GET",
+      mode: "cors",
       headers: {
         "Accept": "application/json",
         "Cache-Control": "no-cache",
@@ -113,39 +114,59 @@ async function getHistory() {
     });
 
     if (!response.ok) {
-      throw new Error(
-        "Erreur archive GitHub : HTTP " + response.status
-      );
+      throw new Error("HTTP " + response.status);
     }
 
-    const archive = await response.json();
-
-    if (!Array.isArray(archive.rounds)) {
-      throw new Error("Format de l'archive invalide.");
-    }
-
-    console.log(
-      "Archive GitHub actualisée :",
-      archive.rounds.length,
-      "manches"
-    );
-
-    return archive;
-
-  } catch (error) {
-    if (error.name === "AbortError") {
-      throw new Error("Délai de lecture dépassé.");
-    }
-
-    throw error;
+    return await response.json();
 
   } finally {
     clearTimeout(timeout);
   }
 }
 
+async function getHistory() {
+  const errors = [];
+
+  for (const baseURL of CONFIG.ARCHIVE_URLS) {
+    try {
+      const separator = baseURL.includes("?") ? "&" : "?";
+
+      const freshURL =
+        baseURL + separator + "nocache=" + Date.now();
+
+      const archive = await fetchWithTimeout(freshURL);
+
+      if (!archive || !Array.isArray(archive.rounds)) {
+        throw new Error("Format de l'archive invalide.");
+      }
+
+      console.log(
+        "Archive actualisée :",
+        archive.rounds.length,
+        "manches"
+      );
+
+      return archive;
+
+    } catch (error) {
+      console.warn(
+        "Source indisponible :",
+        baseURL,
+        error.message
+      );
+
+      errors.push(error.message);
+    }
+  }
+
+  throw new Error(
+    "Impossible de charger l'archive GitHub. " +
+    errors.join(" | ")
+  );
+}
+
 /* =========================================
-   NORMALISATION ET DÉDOUBLONNAGE
+   NORMALISATION DES MANCHES
 ========================================= */
 
 function normalizeRounds(data) {
@@ -180,6 +201,7 @@ function normalizeRounds(data) {
       if (timestamp < 100000000000) {
         timestamp *= 1000;
       }
+
     } else if (rawTimestamp) {
       const parsed = Date.parse(rawTimestamp);
 
@@ -204,6 +226,7 @@ function normalizeRounds(data) {
     if (a.timestamp && b.timestamp) {
       return a.timestamp - b.timestamp;
     }
+
     return 0;
   });
 }
@@ -308,7 +331,6 @@ function evaluateWindow(rounds, size) {
   const high = quantile(successful, 0.75);
 
   const hitRate = successful.length / sample.length;
-
   const deviation = standardDeviation(successful);
 
   const relativeSpread = central > 0
@@ -351,7 +373,7 @@ function evaluateWindow(rounds, size) {
 }
 
 /* =========================================
-   MOTEUR STATISTIQUE ADAPTATIF
+   ANALYSE ADAPTATIVE
 ========================================= */
 
 function adaptiveAnalysis(rounds) {
@@ -365,9 +387,7 @@ function adaptiveAnalysis(rounds) {
     return {
       valid: false,
       regime,
-      reason:
-        "Aucune fenêtre ne contient suffisamment de manches ayant atteint " +
-        formatMultiplier(CONFIG.MIN_COEFFICIENT) + "."
+      reason: "Aucune fenêtre suffisamment exploitable."
     };
   }
 
@@ -387,6 +407,7 @@ function adaptiveAnalysis(rounds) {
   if (best.score >= 75 && !regime.strongChange) {
     light = "GREEN";
     lightLabel = "VERT — STABILITÉ HISTORIQUE";
+
   } else if (best.score >= 50 && !regime.strongChange) {
     light = "ORANGE";
     lightLabel = "ORANGE — STABILITÉ MODÉRÉE";
@@ -453,7 +474,10 @@ function analyseTime(rounds) {
 function updateTrafficLight(light, label) {
   ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
     const el = $(id);
-    if (el) el.classList.remove("active");
+
+    if (el) {
+      el.classList.remove("active");
+    }
   });
 
   const mapping = {
@@ -465,7 +489,9 @@ function updateTrafficLight(light, label) {
   if (mapping[light]) {
     const selected = $(mapping[light]);
 
-    if (selected) selected.classList.add("active");
+    if (selected) {
+      selected.classList.add("active");
+    }
   }
 
   setText("lightLabel", label);
@@ -489,11 +515,14 @@ function displayNoSignal(reason) {
 }
 
 /* =========================================
-   AFFICHAGE DU SIGNAL
+   AFFICHAGE DU SIGNAL ACTUEL
 ========================================= */
 
 function displaySignal(stats, timing, totalRounds) {
-  setText("coefficient", formatMultiplier(stats.central));
+  setText(
+    "coefficient",
+    formatMultiplier(stats.central)
+  );
 
   setText(
     "range",
@@ -510,7 +539,10 @@ function displaySignal(stats, timing, totalRounds) {
     " · Archive : " + totalRounds
   );
 
-  updateTrafficLight(stats.light, stats.lightLabel);
+  updateTrafficLight(
+    stats.light,
+    stats.lightLabel
+  );
 
   if (timing) {
     if (
@@ -540,7 +572,10 @@ function displaySignal(stats, timing, totalRounds) {
 ========================================= */
 
 function displayAdaptation(stats, totalRounds) {
-  setText("adaptationStatus", stats.regime.state);
+  setText(
+    "adaptationStatus",
+    stats.regime.state
+  );
 
   let details =
     stats.regime.details +
@@ -551,6 +586,7 @@ function displayAdaptation(stats, totalRounds) {
       " Fenêtre retenue : " + stats.windowSize +
       " manches. Score descriptif : " +
       stats.score + "/100.";
+
   } else {
     details += " " + stats.reason;
   }
@@ -604,30 +640,40 @@ async function runAnalysis() {
   analysing = true;
 
   try {
-    setText("signalStatus", "ACTUALISATION DE L'ARCHIVE...");
-    setText("adaptationStatus", "ANALYSE STATISTIQUE");
+    setText(
+      "signalStatus",
+      "ACTUALISATION DE L'ARCHIVE..."
+    );
+
+    setText(
+      "adaptationStatus",
+      "ANALYSE STATISTIQUE"
+    );
 
     const data = await getHistory();
     const rounds = normalizeRounds(data);
 
-    lastArchiveCount = rounds.length;
-
     console.log(
       "Historique total chargé :",
-      lastArchiveCount
+      rounds.length
     );
 
     if (rounds.length < CONFIG.MIN_ROUNDS) {
       displayNoSignal(
         "Historique insuffisant : " +
-        rounds.length + "/" + CONFIG.MIN_ROUNDS + " manches."
+        rounds.length + "/" +
+        CONFIG.MIN_ROUNDS + " manches."
       );
 
-      setText("adaptationStatus", "DONNÉES INSUFFISANTES");
+      setText(
+        "adaptationStatus",
+        "DONNÉES INSUFFISANTES"
+      );
 
       setText(
         "adaptationDetails",
-        "Archive GitHub : " + rounds.length + " manches."
+        "Archive GitHub : " +
+        rounds.length + " manches."
       );
 
       return;
@@ -644,22 +690,27 @@ async function runAnalysis() {
 
     const timing = analyseTime(rounds);
 
-    displaySignal(stats, timing, rounds.length);
+    displaySignal(
+      stats,
+      timing,
+      rounds.length
+    );
 
-    console.log("ANALYSE STATISTIQUE TERMINÉE", {
+    console.log("ANALYSE TERMINÉE", {
       totalManches: rounds.length,
       coefficientCentral: stats.central,
       fourchette: [stats.low, stats.high],
       scoreDescriptif: stats.score,
       feu: stats.light,
-      fenetre: stats.windowSize,
-      seuilMinimum: CONFIG.MIN_COEFFICIENT
+      fenetre: stats.windowSize
     });
 
   } catch (error) {
     console.error("AI CRASH BOT :", error);
 
-    displayNoSignal("ERREUR : " + error.message);
+    displayNoSignal(
+      "ERREUR : " + error.message
+    );
 
     setText("adaptationStatus", "ERREUR");
     setText("adaptationDetails", error.message);
@@ -670,12 +721,12 @@ async function runAnalysis() {
 }
 
 /* =========================================
-   INITIALISATION ET ACTUALISATION
+   INITIALISATION
 ========================================= */
 
 function initialize() {
   console.log("AI CRASH SIGNAL BOT démarré.");
-  console.log("Source : archive GitHub sans cache.");
+  console.log("Source : archive GitHub.");
   console.log("Nemotron : désactivé.");
   console.log("Seuil minimum :", CONFIG.MIN_COEFFICIENT);
 
@@ -683,25 +734,28 @@ function initialize() {
 
   setInterval(updateCountdown, 1000);
 
-  // Recharge l'archive toutes les 60 secondes.
+  // Actualisation de l'archive toutes les 60 secondes.
   setInterval(runAnalysis, CONFIG.REFRESH_MS);
 
-  // Recharge aussi lorsque l'utilisateur revient sur le site.
+  // Actualisation lorsque l'utilisateur revient sur l'onglet.
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       runAnalysis();
     }
   });
 
-  // Actualise après une reconnexion Internet.
+  // Actualisation après une reconnexion Internet.
   window.addEventListener("online", () => {
     runAnalysis();
   });
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initialize);
+  document.addEventListener(
+    "DOMContentLoaded",
+    initialize
+  );
 } else {
   initialize();
-     }
+}
    
