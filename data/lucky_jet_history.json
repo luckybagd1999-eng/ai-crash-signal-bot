@@ -1,8 +1,8 @@
 {
   "game": "lucky_jet",
   "createdAt": "2026-11-29T09:35:27.034Z",
-  "lastCollectedAt": "2026-11-29T10:56:24.257Z",
-  "totalRounds": 340,
+  "lastCollectedAt": "2026-11-29T10:57:51.672Z",
+  "totalRounds": 345,
   "rounds": [
     {
       "round_id": "6d8b21de-b980-4d32-8136-764e0bf4931a",
@@ -2042,6 +2042,36 @@
       "round_id": "d4d97cc7-74d1-4753-a5c3-4ea28cb932b5",
       "multiplier": 1.28,
       "timestamp": "2026-11-29T10:56:21Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "0f0b75ce-c6f2-4546-9399-c27112036f2d",
+      "multiplier": 1.14,
+      "timestamp": "2026-11-29T10:56:31Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "27d98972-37ad-40a7-b22d-345b9c17efff",
+      "multiplier": 6.82,
+      "timestamp": "2026-11-29T10:57:02Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "abf12137-e0a1-482d-afcf-39088ee228c2",
+      "multiplier": 1.11,
+      "timestamp": "2026-11-29T10:57:11Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "03cc8d0d-5949-42ad-9efe-a2578e148ac2",
+      "multiplier": 1.29,
+      "timestamp": "2026-11-29T10:57:22Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "0c293d0d-2398-44ce-b02a-0cf294b60629",
+      "multiplier": 3,
+      "timestamp": "2026-11-29T10:57:43Z",
       "backfilled": false
     }
   ]
