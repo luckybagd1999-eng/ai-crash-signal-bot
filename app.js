@@ -3,21 +3,28 @@
 
 /* =========================================
    AI CRASH SIGNAL BOT
-   LUCKY JET - ADAPTIVE INTELLIGENCE
-   STATISTIQUES + OPENROUTER / NEMOTRON
+   LUCKY JET - ARCHIVE GITHUB
+   STATISTIQUES + NEMOTRON
 ========================================= */
 
 const CONFIG = {
   API: "https://ai-crash-signal-bot.onrender.com",
-  HISTORY_LIMIT: 100,
+
+  ARCHIVE_URL:
+    "https://raw.githubusercontent.com/luckybagd1999-eng/ai-crash-signal-bot/main/data/lucky_jet_history.json",
+
   REFRESH_MS: 60000,
   MIN_COEFFICIENT: 1.50,
   MIN_ROUNDS: 40,
   MIN_HITS: 2,
   MIN_PREPARATION_SECONDS: 60,
-  REQUEST_TIMEOUT: 15000,
+  REQUEST_TIMEOUT: 30000,
   AI_TIMEOUT: 60000,
-  WINDOWS: [10, 20, 30, 50, 100]
+
+  WINDOWS: [
+    10, 20, 30, 50, 100, 200, 500,
+    1000, 2000, 5000
+  ]
 };
 
 const $ = id => document.getElementById(id);
@@ -27,27 +34,19 @@ let nextEstimatedTime = null;
 let lastRoundTimestamp = null;
 
 /* =========================================
-   AFFICHAGE DU RÉSULTAT IA
+   AFFICHAGE IA
 ========================================= */
 
 function createAIBox() {
   let box = $("aiReview");
-
   if (box) return box;
 
   box = document.createElement("div");
   box.id = "aiReview";
-
-  box.style.cssText = [
-    "margin-top:12px",
-    "padding:14px",
-    "border:1px solid #444",
-    "border-radius:10px",
-    "background:#151515",
-    "color:#fff",
-    "font-size:14px",
-    "line-height:1.5"
-  ].join(";");
+  box.style.cssText =
+    "margin-top:12px;padding:14px;border:1px solid #444;" +
+    "border-radius:10px;background:#151515;color:#fff;" +
+    "font-size:14px;line-height:1.5;";
 
   const anchor = $("adaptationDetails");
 
@@ -70,47 +69,42 @@ function displayAIReview(result) {
   };
 
   const decision = result.decision || "INCONNU";
-  const color = colors[decision] || "#aaaaaa";
-
-  const reason = result.reason || "Aucune explication fournie.";
-  const risk = result.risk || "Non précisé";
-  const confidence = result.confidence ?? "Non précisée";
-  const summary = result.summary || "";
 
   box.innerHTML = "";
 
   const title = document.createElement("div");
   title.textContent = "ANALYSE IA — NEMOTRON";
-  title.style.cssText = "font-weight:bold;margin-bottom:8px;";
+  title.style.fontWeight = "bold";
   box.appendChild(title);
 
   const verdict = document.createElement("div");
   verdict.textContent = decision.replace("_", " ");
   verdict.style.cssText =
-    "font-size:19px;font-weight:bold;color:" + color +
-    ";margin-bottom:8px;";
+    "font-size:19px;font-weight:bold;margin:8px 0;color:" +
+    (colors[decision] || "#aaa");
   box.appendChild(verdict);
 
-  const details = [
-    "Confiance d'analyse : " + confidence,
-    "Risque : " + risk,
-    "Avis : " + reason
-  ];
-
-  if (summary) {
-    details.push("Résumé : " + summary);
-  }
-
-  details.forEach(item => {
+  [
+    "Confiance d'analyse : " + (result.confidence ?? "Non précisée"),
+    "Risque : " + (result.risk || "Non précisé"),
+    "Avis : " + (result.reason || "Aucun avis")
+  ].forEach(value => {
     const line = document.createElement("div");
-    line.textContent = item;
+    line.textContent = value;
     line.style.marginTop = "5px";
     box.appendChild(line);
   });
 
+  if (result.summary) {
+    const summary = document.createElement("div");
+    summary.textContent = "Résumé : " + result.summary;
+    summary.style.marginTop = "5px";
+    box.appendChild(summary);
+  }
+
   const note = document.createElement("div");
   note.textContent =
-    "L'IA évalue les données historiques. Elle ne prédit pas avec certitude la prochaine manche.";
+    "L'analyse repose sur les historiques et ne garantit pas le résultat d'une manche.";
   note.style.cssText =
     "margin-top:10px;font-size:11px;color:#aaa;";
   box.appendChild(note);
@@ -118,10 +112,7 @@ function displayAIReview(result) {
 
 function displayAIError(message) {
   const box = createAIBox();
-
-  box.textContent =
-    "ANALYSE IA INDISPONIBLE — " + message;
-
+  box.textContent = "ANALYSE IA INDISPONIBLE — " + message;
   box.style.color = "#f0a52b";
 }
 
@@ -153,7 +144,6 @@ function quantile(values, q) {
 
 function average(values) {
   if (!values.length) return 0;
-
   return values.reduce((a, b) => a + b, 0) / values.length;
 }
 
@@ -181,7 +171,7 @@ function setText(id, value) {
 }
 
 /* =========================================
-   CONNEXION GAME DATA 365
+   LECTURE DE L'ARCHIVE GITHUB
 ========================================= */
 
 async function getHistory() {
@@ -193,103 +183,114 @@ async function getHistory() {
   );
 
   try {
-    const response = await fetch(
-      CONFIG.API + "/api/history",
-      {
-        method: "GET",
-        headers: { "Accept": "application/json" },
-        cache: "no-store",
-        signal: controller.signal
-      }
-    );
+    const response = await fetch(CONFIG.ARCHIVE_URL, {
+      method: "GET",
+      headers: { "Accept": "application/json" },
+      cache: "no-store",
+      signal: controller.signal
+    });
 
     if (!response.ok) {
-      throw new Error("Erreur HTTP " + response.status);
+      throw new Error(
+        "Erreur de lecture archive : HTTP " + response.status
+      );
     }
 
-    const data = await response.json();
+    const archive = await response.json();
 
-    if (!Array.isArray(data.rounds)) {
-      throw new Error("Historique API invalide.");
+    if (!Array.isArray(archive.rounds)) {
+      throw new Error("Format de l'archive invalide.");
     }
 
-    return data;
+    console.log(
+      "Archive GitHub chargée :",
+      archive.rounds.length,
+      "manches"
+    );
+
+    return archive;
 
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error("Délai API dépassé.");
+      throw new Error("Délai de lecture de l'archive dépassé.");
     }
-
     throw error;
-
   } finally {
     clearTimeout(timeout);
   }
 }
 
 /* =========================================
-   NORMALISATION DES MANCHES
+   NORMALISATION
 ========================================= */
 
 function normalizeRounds(data) {
-  return data.rounds
-    .map(round => {
-      const multiplierValue =
-        round.multiplier ??
-        round.coefficient ??
-        round.crash_point ??
-        round.crashPoint ??
-        round.result ??
-        round.value;
+  const unique = new Map();
 
-      const multiplier = Number(multiplierValue);
+  for (const round of data.rounds) {
+    const multiplierValue =
+      round.multiplier ??
+      round.coefficient ??
+      round.crash_point ??
+      round.crashPoint ??
+      round.result ??
+      round.value;
 
-      const rawTimestamp =
-        round.timestamp ??
-        round.created_at ??
-        round.createdAt ??
-        round.date ??
-        round.time;
+    const multiplier = Number(multiplierValue);
 
-      let timestamp = null;
+    if (!Number.isFinite(multiplier) || multiplier < 1) {
+      continue;
+    }
 
-      if (typeof rawTimestamp === "number") {
-        timestamp = rawTimestamp;
+    const rawTimestamp =
+      round.timestamp ??
+      round.created_at ??
+      round.createdAt ??
+      round.date ??
+      round.time;
 
-        if (timestamp < 100000000000) {
-          timestamp *= 1000;
-        }
-      } else if (rawTimestamp) {
-        const parsed = Date.parse(rawTimestamp);
+    let timestamp = null;
 
-        if (Number.isFinite(parsed)) {
-          timestamp = parsed;
-        }
+    if (typeof rawTimestamp === "number") {
+      timestamp = rawTimestamp;
+
+      if (timestamp < 100000000000) {
+        timestamp *= 1000;
       }
+    } else if (rawTimestamp) {
+      const parsed = Date.parse(rawTimestamp);
 
-      return { multiplier, timestamp };
-    })
-    .filter(r =>
-      Number.isFinite(r.multiplier) &&
-      r.multiplier >= 1
-    )
-    .sort((a, b) => {
-      if (a.timestamp && b.timestamp) {
-        return a.timestamp - b.timestamp;
+      if (Number.isFinite(parsed)) {
+        timestamp = parsed;
       }
+    }
 
-      return 0;
-    })
-    .slice(-CONFIG.HISTORY_LIMIT);
+    const id = round.round_id
+      ? String(round.round_id)
+      : String(timestamp || "") + "-" + multiplier;
+
+    if (!unique.has(id)) {
+      unique.set(id, {
+        multiplier,
+        timestamp
+      });
+    }
+  }
+
+  return [...unique.values()].sort((a, b) => {
+    if (a.timestamp && b.timestamp) {
+      return a.timestamp - b.timestamp;
+    }
+    return 0;
+  });
 }
 
 /* =========================================
-   DÉTECTION DES CHANGEMENTS
+   ANALYSE DU RÉGIME
 ========================================= */
 
 function analyseRegime(rounds) {
   const values = rounds.map(r => r.multiplier);
-
   const recent = values.slice(-20);
   const previous = values.slice(-40, -20);
 
@@ -305,10 +306,12 @@ function analyseRegime(rounds) {
   const previousMedian = median(previous);
 
   const recentRate =
-    recent.filter(v => v >= CONFIG.MIN_COEFFICIENT).length / recent.length;
+    recent.filter(v => v >= CONFIG.MIN_COEFFICIENT).length /
+    recent.length;
 
   const previousRate =
-    previous.filter(v => v >= CONFIG.MIN_COEFFICIENT).length / previous.length;
+    previous.filter(v => v >= CONFIG.MIN_COEFFICIENT).length /
+    previous.length;
 
   const recentVolatility = standardDeviation(recent);
   const previousVolatility = standardDeviation(previous);
@@ -342,10 +345,12 @@ function analyseRegime(rounds) {
 
   if (strongChange) {
     state = "CHANGEMENT IMPORTANT";
-    details = "Variation importante détectée. Analyse récente prioritaire.";
+    details =
+      "Variation importante détectée. Analyse récente prioritaire.";
   } else if (moderateChange) {
     state = "CHANGEMENT DÉTECTÉ";
-    details = "Variation statistique détectée. Fenêtres réévaluées.";
+    details =
+      "Variation statistique détectée. Fenêtres réévaluées.";
   }
 
   return {
@@ -384,7 +389,6 @@ function evaluateWindow(rounds, size) {
   const high = quantile(successful, 0.75);
 
   const hitRate = successful.length / sample.length;
-
   const deviation = standardDeviation(successful);
 
   const relativeSpread = central > 0
@@ -399,9 +403,13 @@ function evaluateWindow(rounds, size) {
 
   const frequencyScore = hitRate * 100;
 
-  const sampleQuality = size >= 50 ? 100 :
-    size >= 30 ? 85 :
-    size >= 20 ? 70 : 55;
+  const sampleQuality =
+    size >= 500 ? 100 :
+    size >= 200 ? 95 :
+    size >= 100 ? 90 :
+    size >= 50 ? 85 :
+    size >= 30 ? 75 :
+    size >= 20 ? 65 : 55;
 
   const score = Math.round(
     frequencyScore * 0.45 +
@@ -438,11 +446,8 @@ function adaptiveAnalysis(rounds) {
       valid: false,
       regime,
       reason:
-        "Aucune fenêtre ne contient au moins " +
-        CONFIG.MIN_HITS +
-        " manches ayant atteint " +
-        formatMultiplier(CONFIG.MIN_COEFFICIENT) +
-        "."
+        "Aucune fenêtre ne contient suffisamment de manches ayant atteint " +
+        formatMultiplier(CONFIG.MIN_COEFFICIENT) + "."
     };
   }
 
@@ -450,7 +455,6 @@ function adaptiveAnalysis(rounds) {
     if (b.score !== a.score) {
       return b.score - a.score;
     }
-
     return b.size - a.size;
   });
 
@@ -484,7 +488,7 @@ function adaptiveAnalysis(rounds) {
 }
 
 /* =========================================
-   ANALYSE IA VIA OPENROUTER
+   ANALYSE IA NEMOTRON
 ========================================= */
 
 async function requestAIReview(stats, rounds) {
@@ -563,9 +567,7 @@ async function requestAIReview(stats, rounds) {
     if (error.name === "AbortError") {
       throw new Error("Délai de réponse de Nemotron dépassé.");
     }
-
     throw error;
-
   } finally {
     clearTimeout(timeout);
   }
@@ -578,7 +580,6 @@ async function requestAIReview(stats, rounds) {
 function updateTrafficLight(light, label) {
   ["lightGreen", "lightOrange", "lightRed"].forEach(id => {
     const el = $(id);
-
     if (el) el.classList.remove("active");
   });
 
@@ -590,7 +591,6 @@ function updateTrafficLight(light, label) {
 
   if (mapping[light]) {
     const selected = $(mapping[light]);
-
     if (selected) selected.classList.add("active");
   }
 
@@ -598,7 +598,7 @@ function updateTrafficLight(light, label) {
 }
 
 /* =========================================
-   ESTIMATION HORAIRE FACULTATIVE
+   ESTIMATION HORAIRE
 ========================================= */
 
 function analyseTime(rounds) {
@@ -606,9 +606,7 @@ function analyseTime(rounds) {
     r => Number.isFinite(r.timestamp)
   );
 
-  if (timedRounds.length < 6) {
-    return null;
-  }
+  if (timedRounds.length < 6) return null;
 
   const intervals = [];
 
@@ -623,9 +621,7 @@ function analyseTime(rounds) {
     }
   }
 
-  if (intervals.length < 5) {
-    return null;
-  }
+  if (intervals.length < 5) return null;
 
   const typicalInterval = median(intervals.slice(-20));
   const latest = timedRounds[timedRounds.length - 1].timestamp;
@@ -657,10 +653,10 @@ function displayNoSignal(reason) {
 }
 
 /* =========================================
-   AFFICHAGE DU CANDIDAT
+   AFFICHAGE DU SIGNAL
 ========================================= */
 
-function displaySignal(stats, timing) {
+function displaySignal(stats, timing, totalRounds) {
   setText("coefficient", formatMultiplier(stats.central));
 
   setText(
@@ -674,8 +670,8 @@ function displaySignal(stats, timing) {
     "signalStatus",
     "Analyse de " + stats.successfulCount +
     " manches ≥ " + formatMultiplier(CONFIG.MIN_COEFFICIENT) +
-    " · Fenêtre " +
-    stats.windowSize + " manches"
+    " · Fenêtre " + stats.windowSize +
+    " · Archive : " + totalRounds
   );
 
   updateTrafficLight(stats.light, stats.lightLabel);
@@ -707,10 +703,12 @@ function displaySignal(stats, timing) {
    ADAPTATION
 ========================================= */
 
-function displayAdaptation(stats) {
+function displayAdaptation(stats, totalRounds) {
   setText("adaptationStatus", stats.regime.state);
 
-  let details = stats.regime.details;
+  let details =
+    stats.regime.details +
+    " Historique total : " + totalRounds + " manches.";
 
   if (stats.valid) {
     details +=
@@ -770,42 +768,43 @@ async function runAnalysis() {
   analysing = true;
 
   try {
-    setText("signalStatus", "RÉCUPÉRATION DES DONNÉES...");
+    setText("signalStatus", "LECTURE DE L'ARCHIVE GITHUB...");
     setText("adaptationStatus", "ANALYSE STATISTIQUE");
 
     const aiBox = createAIBox();
-    aiBox.textContent = "En attente de l'analyse de Nemotron...";
+    aiBox.textContent = "Chargement de l'historique...";
 
     const data = await getHistory();
     const rounds = normalizeRounds(data);
 
+    console.log("Total manches archivées :", rounds.length);
+
     if (rounds.length < CONFIG.MIN_ROUNDS) {
       displayNoSignal(
         "Historique insuffisant : " +
-        rounds.length + "/" +
-        CONFIG.MIN_ROUNDS + " manches."
+        rounds.length + "/" + CONFIG.MIN_ROUNDS + " manches."
       );
 
       setText("adaptationStatus", "DONNÉES INSUFFISANTES");
       setText(
         "adaptationDetails",
-        "Vérifie le nombre de manches retournées par l'API."
+        "Archive GitHub : " + rounds.length + " manches."
       );
 
-      aiBox.textContent = "Analyse IA non effectuée : historique insuffisant.";
+      aiBox.textContent =
+        "Analyse IA non effectuée : historique insuffisant.";
 
       return;
     }
 
     const stats = adaptiveAnalysis(rounds);
 
-    displayAdaptation(stats);
+    displayAdaptation(stats, rounds.length);
 
     if (!stats.valid) {
       displayNoSignal(stats.reason);
-      aiBox.textContent = "Analyse IA non effectuée : aucun candidat statistique.";
-
-      console.log("Résultat statistique :", stats);
+      aiBox.textContent =
+        "Analyse IA non effectuée : aucun candidat statistique.";
       return;
     }
 
@@ -831,7 +830,7 @@ async function runAnalysis() {
 
     const timing = analyseTime(rounds);
 
-    displaySignal(stats, timing);
+    displaySignal(stats, timing, rounds.length);
 
     if (aiResult.decision === "À_SURVEILLER") {
       setText(
@@ -844,6 +843,7 @@ async function runAnalysis() {
         "adaptationStatus",
         "SURVEILLANCE RECOMMANDÉE"
       );
+
     } else {
       setText(
         "adaptationStatus",
@@ -868,7 +868,6 @@ async function runAnalysis() {
     console.error("AI CRASH BOT :", error);
 
     displayNoSignal("ERREUR : " + error.message);
-
     displayAIError(error.message);
 
     setText("adaptationStatus", "ERREUR");
@@ -885,7 +884,9 @@ async function runAnalysis() {
 
 function initialize() {
   console.log("AI CRASH ADAPTIVE INTELLIGENCE démarré.");
+  console.log("Source : archive GitHub");
   console.log("Seuil minimum :", CONFIG.MIN_COEFFICIENT);
+  console.log("Fenêtres :", CONFIG.WINDOWS);
 
   runAnalysis();
 
