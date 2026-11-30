@@ -1,8 +1,8 @@
 {
   "game": "lucky_jet",
   "createdAt": "2026-11-29T09:35:27.034Z",
-  "lastCollectedAt": "2026-11-30T21:38:24.549Z",
-  "totalRounds": 3877,
+  "lastCollectedAt": "2026-11-30T22:50:37.505Z",
+  "totalRounds": 3981,
   "rounds": [
     {
       "round_id": "6d8b21de-b980-4d32-8136-764e0bf4931a",
@@ -23264,6 +23264,630 @@
       "round_id": "df8c8534-84e9-4f29-8020-577aabbca256",
       "multiplier": 6.76,
       "timestamp": "2026-11-30T21:37:49Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "7e771a08-0527-4ce3-b780-7578bb809e56",
+      "multiplier": 1.58,
+      "timestamp": "2026-11-30T22:15:58Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "9b0c8b08-1c46-4321-8e54-206701b69238",
+      "multiplier": 14.05,
+      "timestamp": "2026-11-30T22:16:37Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "daa4199b-d0c4-45e6-bef1-b4734aefd658",
+      "multiplier": 2.62,
+      "timestamp": "2026-11-30T22:16:57Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "622ff747-904e-43ac-9e27-58c664aad5e5",
+      "multiplier": 2.41,
+      "timestamp": "2026-11-30T22:17:15Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "9412783a-b8ce-4972-a5c8-1ba1715fffea",
+      "multiplier": 1.23,
+      "timestamp": "2026-11-30T22:17:26Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "a5ac2449-37d2-45d1-a521-80a6b9acb78c",
+      "multiplier": 8.26,
+      "timestamp": "2026-11-30T22:18:02Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "38035ac0-bbf7-4d78-9ffd-d540443fdbb1",
+      "multiplier": 1.16,
+      "timestamp": "2026-11-30T22:18:09Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "e921bd42-793e-42a0-b680-0a6f9e29294d",
+      "multiplier": 2.15,
+      "timestamp": "2026-11-30T22:18:25Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "1267e0a8-8e88-4249-8d52-c654fd512a49",
+      "multiplier": 1.59,
+      "timestamp": "2026-11-30T22:18:42Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "005ec666-2288-468a-994b-81553b636f38",
+      "multiplier": 1.11,
+      "timestamp": "2026-11-30T22:18:49Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "22ed7bcb-ce1b-4c65-b7af-8444b6973a22",
+      "multiplier": 1.06,
+      "timestamp": "2026-11-30T22:18:57Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "460dd7dd-a281-4d34-98c0-51984184a7dd",
+      "multiplier": 21.41,
+      "timestamp": "2026-11-30T22:19:41Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "a54329e5-e6aa-436e-b4f3-b6dc07d2425e",
+      "multiplier": 1.02,
+      "timestamp": "2026-11-30T22:19:49Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "907f8724-e305-463b-8352-acbf14850c59",
+      "multiplier": 1.46,
+      "timestamp": "2026-11-30T22:20:02Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "9d30712d-550e-4166-8861-377cded523a2",
+      "multiplier": 1,
+      "timestamp": "2026-11-30T22:20:11Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "d11fe43c-a12c-4f6b-8fe7-d842d80d2034",
+      "multiplier": 2.77,
+      "timestamp": "2026-11-30T22:20:34Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "d1c1605f-dd46-4d77-923c-8d60001048e3",
+      "multiplier": 4.26,
+      "timestamp": "2026-11-30T22:20:55Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "f3a34669-07a3-4253-a4f9-8e9be0201a59",
+      "multiplier": 1,
+      "timestamp": "2026-11-30T22:21:04Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "a478409b-e046-431b-b061-9216eaeb603a",
+      "multiplier": 18.82,
+      "timestamp": "2026-11-30T22:21:46Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "040f3652-d2df-4f2b-a908-91ac5114736d",
+      "multiplier": 1,
+      "timestamp": "2026-11-30T22:21:54Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "13f27c57-c165-409f-9a21-ede4bff37a2d",
+      "multiplier": 1.85,
+      "timestamp": "2026-11-30T22:22:10Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "8c72fd7d-3198-47fb-8257-39b6d0bd7fec",
+      "multiplier": 1,
+      "timestamp": "2026-11-30T22:22:18Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "f4514f98-474d-47de-b2d2-6ce841fe3ca1",
+      "multiplier": 1.15,
+      "timestamp": "2026-11-30T22:22:28Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "d9d7d28e-646d-49ba-8335-e4e5ee02de9a",
+      "multiplier": 1.49,
+      "timestamp": "2026-11-30T22:22:40Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "2c960fbd-afce-4515-a617-87984a79bcdd",
+      "multiplier": 1.51,
+      "timestamp": "2026-11-30T22:22:53Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "c23ba7b5-fd52-4f58-b3c2-d1bda5243d9b",
+      "multiplier": 1.23,
+      "timestamp": "2026-11-30T22:23:07Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "8ed9d037-05c3-49df-9350-60dab297a4d5",
+      "multiplier": 2.43,
+      "timestamp": "2026-11-30T22:23:22Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "08d76607-bd2d-4f1a-b933-88e242205b48",
+      "multiplier": 1.86,
+      "timestamp": "2026-11-30T22:23:38Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "2338771f-16a6-4cc2-ba99-b328d96a3eba",
+      "multiplier": 3.73,
+      "timestamp": "2026-11-30T22:24:01Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "d5cd179a-6640-40b3-918c-687f5e626663",
+      "multiplier": 1.21,
+      "timestamp": "2026-11-30T22:24:12Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "2910bc37-722f-4f83-b7fb-1ce06cc73dc3",
+      "multiplier": 14.68,
+      "timestamp": "2026-11-30T22:24:52Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "59e1c7c7-032b-4eb0-836b-fa92bd45e9c6",
+      "multiplier": 1,
+      "timestamp": "2026-11-30T22:24:59Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "7a0e14f5-9bc6-4066-9d5e-3a0864a49ca7",
+      "multiplier": 5.63,
+      "timestamp": "2026-11-30T22:25:28Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "beec24bd-7382-4da8-ac09-4ff2f0f5b9ba",
+      "multiplier": 5.64,
+      "timestamp": "2026-11-30T22:25:56Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "57806005-5992-4a4a-a5b8-d5d33f80a829",
+      "multiplier": 1.02,
+      "timestamp": "2026-11-30T22:26:05Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "e8a73472-4b3b-4d9f-8110-124fe8e55683",
+      "multiplier": 1.22,
+      "timestamp": "2026-11-30T22:26:17Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "c51c9fed-e84a-4ef5-b085-506e4d6caade",
+      "multiplier": 3.86,
+      "timestamp": "2026-11-30T22:26:39Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "95396724-9ffe-4163-82d4-fc3240aec994",
+      "multiplier": 2.17,
+      "timestamp": "2026-11-30T22:26:56Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "7e2eb7a7-0f59-47b4-be3d-5cfae73e06cb",
+      "multiplier": 1.49,
+      "timestamp": "2026-11-30T22:27:09Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "7fcec621-12b7-421f-b7f0-0e26291c6bfd",
+      "multiplier": 1.02,
+      "timestamp": "2026-11-30T22:27:18Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "2dc40f72-a76c-457f-bd9b-9c22bc6cbd1f",
+      "multiplier": 1.25,
+      "timestamp": "2026-11-30T22:27:28Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "dfff2d25-e107-4010-b000-c7b12506d0e1",
+      "multiplier": 1,
+      "timestamp": "2026-11-30T22:27:37Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "1a0bf30e-4e0a-4dfe-ba5a-bdf6bd6e8eda",
+      "multiplier": 1.44,
+      "timestamp": "2026-11-30T22:27:49Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "6fe4402c-7f55-4f3e-8fef-ec711fded4b7",
+      "multiplier": 1.1,
+      "timestamp": "2026-11-30T22:27:58Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "36cfd0f0-7bbf-402a-8475-d61fbc814e67",
+      "multiplier": 1.9,
+      "timestamp": "2026-11-30T22:28:14Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "4e834481-9493-4e12-9177-499497423cf4",
+      "multiplier": 1.68,
+      "timestamp": "2026-11-30T22:28:29Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "5ae72f3d-5ab6-4140-966f-54a7242fa4d8",
+      "multiplier": 7.12,
+      "timestamp": "2026-11-30T22:28:59Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "fad2321e-1f6e-4bf3-9c96-d44ece560e62",
+      "multiplier": 33.75,
+      "timestamp": "2026-11-30T22:29:48Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "fee3fc06-2233-4c16-a238-58104a8bc743",
+      "multiplier": 1.35,
+      "timestamp": "2026-11-30T22:30:00Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "af66f74e-e871-4a91-8dc3-d273c5a116aa",
+      "multiplier": 1.34,
+      "timestamp": "2026-11-30T22:30:12Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "65883918-3553-4836-b1a2-b1f962dce402",
+      "multiplier": 1.63,
+      "timestamp": "2026-11-30T22:30:26Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "4bc6338c-948d-4d0f-9ca6-4d6763500260",
+      "multiplier": 1.31,
+      "timestamp": "2026-11-30T22:30:37Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "1d3345ff-9972-488c-838e-8c2b264e9e7f",
+      "multiplier": 2.97,
+      "timestamp": "2026-11-30T22:30:58Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "447f360c-8239-499d-9ee8-e84e56b92aed",
+      "multiplier": 1,
+      "timestamp": "2026-11-30T22:31:06Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "8d62bbb9-0eaa-4c08-9a3c-e3b60c101283",
+      "multiplier": 1.77,
+      "timestamp": "2026-11-30T22:31:21Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "b0f019ff-d971-400a-950b-20a67a27a47d",
+      "multiplier": 2.01,
+      "timestamp": "2026-11-30T22:31:38Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "1adc02a7-874b-4cee-9363-9d618e7faa22",
+      "multiplier": 1.09,
+      "timestamp": "2026-11-30T22:31:47Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "fdf9632d-404f-41b8-85bb-dcae87b2790e",
+      "multiplier": 2.3,
+      "timestamp": "2026-11-30T22:32:05Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "cb9c5143-4e09-484c-988c-5eae36116d1d",
+      "multiplier": 2.67,
+      "timestamp": "2026-11-30T22:32:25Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "6e774813-db3a-4685-861d-0b3230dc762e",
+      "multiplier": 1.13,
+      "timestamp": "2026-11-30T22:32:35Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "4c44e30b-7396-437d-bf04-561a9c6feb13",
+      "multiplier": 24,
+      "timestamp": "2026-11-30T22:33:20Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "170a21ae-cbc3-410d-8fcb-7101fdbc9c80",
+      "multiplier": 2.59,
+      "timestamp": "2026-11-30T22:33:39Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "5df9daef-bea7-4062-a7a4-76d9b04aa638",
+      "multiplier": 1.1,
+      "timestamp": "2026-11-30T22:33:48Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "ff773620-4c1e-4ecd-ae06-522a654d43b5",
+      "multiplier": 29.97,
+      "timestamp": "2026-11-30T22:34:36Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "1e91d07f-c475-4ab4-acc9-2e24d02d4cc3",
+      "multiplier": 112.5,
+      "timestamp": "2026-11-30T22:35:38Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "3f277da2-ac40-487f-9c97-126bc2393f14",
+      "multiplier": 7.43,
+      "timestamp": "2026-11-30T22:36:10Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "d7eb8f66-25c9-483a-841b-d4a03228524e",
+      "multiplier": 6.95,
+      "timestamp": "2026-11-30T22:36:40Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "68fc7bb4-2f09-478c-996c-336a83e16905",
+      "multiplier": 3.15,
+      "timestamp": "2026-11-30T22:37:02Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "c748e97f-2790-460c-818b-6548724d210f",
+      "multiplier": 4.12,
+      "timestamp": "2026-11-30T22:37:27Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "36a69b26-60a1-49d9-966a-f638d84d237d",
+      "multiplier": 1.58,
+      "timestamp": "2026-11-30T22:37:41Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "b3a88a54-110c-46c1-87d1-5bb14f16a4ff",
+      "multiplier": 1.03,
+      "timestamp": "2026-11-30T22:37:49Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "e4c2d983-72ed-4877-acd7-51a18974b117",
+      "multiplier": 1.71,
+      "timestamp": "2026-11-30T22:38:04Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "f93aa7b0-48fc-4a44-b248-6affc3f4c4e6",
+      "multiplier": 16.44,
+      "timestamp": "2026-11-30T22:38:44Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "3b88c733-63cb-4350-b64c-dc06bef55c2e",
+      "multiplier": 68.52,
+      "timestamp": "2026-11-30T22:39:41Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "c3996185-7c5e-4384-af05-295ff1aa1171",
+      "multiplier": 1.79,
+      "timestamp": "2026-11-30T22:39:56Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "a36256b2-0e42-4b50-b950-5b5887818a41",
+      "multiplier": 1.09,
+      "timestamp": "2026-11-30T22:40:06Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "72fa866f-72d6-4c55-b48b-24b43f3e1cb1",
+      "multiplier": 1.48,
+      "timestamp": "2026-11-30T22:40:18Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "4e7599fe-85b2-45a9-a518-83260e5b70eb",
+      "multiplier": 3.28,
+      "timestamp": "2026-11-30T22:40:40Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "44ad170e-d14d-4e29-a3d3-7739398c9f23",
+      "multiplier": 5.55,
+      "timestamp": "2026-11-30T22:41:08Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "1592f077-58e3-4939-81b8-6c4751172439",
+      "multiplier": 1.16,
+      "timestamp": "2026-11-30T22:41:18Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "3f6ba42b-fcef-4426-9e74-821245ec8cd8",
+      "multiplier": 1.34,
+      "timestamp": "2026-11-30T22:41:30Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "7f1b1221-3e11-4208-a6c5-d643dff10e28",
+      "multiplier": 2.87,
+      "timestamp": "2026-11-30T22:41:50Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "075cf4f9-8ae5-478c-94f7-a2ec39f6927b",
+      "multiplier": 1.17,
+      "timestamp": "2026-11-30T22:42:00Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "7a157ff0-ad9b-42d2-af81-472063aa0165",
+      "multiplier": 1,
+      "timestamp": "2026-11-30T22:42:09Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "5f1ad754-2554-4b6e-81d1-86c31f1f60f0",
+      "multiplier": 15.34,
+      "timestamp": "2026-11-30T22:42:48Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "bb42df37-aefe-4959-a8dc-a885d2c2535f",
+      "multiplier": 6.92,
+      "timestamp": "2026-11-30T22:43:19Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "a11b2e21-0079-491d-a05e-9a3de25eb14b",
+      "multiplier": 1.59,
+      "timestamp": "2026-11-30T22:43:32Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "3037f3bb-3388-401f-9f3f-9c5db4e62f23",
+      "multiplier": 5.78,
+      "timestamp": "2026-11-30T22:44:01Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "833252c5-8713-4b48-92e8-bc54a07f249a",
+      "multiplier": 1.1,
+      "timestamp": "2026-11-30T22:44:11Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "2716d55b-517d-4f7f-8ca5-767ab4b85d28",
+      "multiplier": 4.65,
+      "timestamp": "2026-11-30T22:44:36Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "1fc6e484-6862-45d4-b44f-a62a6aab6deb",
+      "multiplier": 2.38,
+      "timestamp": "2026-11-30T22:44:55Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "97aae2f4-ae13-4a67-9481-7a232dbdb68b",
+      "multiplier": 2.18,
+      "timestamp": "2026-11-30T22:45:12Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "22e82b55-fe1d-46c0-9f95-cf44a88c7560",
+      "multiplier": 2.63,
+      "timestamp": "2026-11-30T22:45:31Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "139bd68b-50b9-4ca4-b693-ee281364b654",
+      "multiplier": 1.3,
+      "timestamp": "2026-11-30T22:45:43Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "90e65093-27ea-41d1-b335-5de6b99a0c23",
+      "multiplier": 1.34,
+      "timestamp": "2026-11-30T22:45:54Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "02b94bd3-8309-4f60-8b00-c410e929f5df",
+      "multiplier": 1.26,
+      "timestamp": "2026-11-30T22:46:05Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "f51b9534-7073-4cba-a877-28b1e4beb760",
+      "multiplier": 1.29,
+      "timestamp": "2026-11-30T22:46:17Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "5b9269a3-4db1-4f67-8ace-01dd6241618f",
+      "multiplier": 22.64,
+      "timestamp": "2026-11-30T22:47:01Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "6cf99213-03d0-4508-8e78-2ea4a40a42aa",
+      "multiplier": 5.53,
+      "timestamp": "2026-11-30T22:47:29Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "bf572336-60aa-45b9-bf5b-7b896694dc52",
+      "multiplier": 1.14,
+      "timestamp": "2026-11-30T22:47:39Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "5912db6b-a376-496b-9a85-8f7c06aff1ce",
+      "multiplier": 377.43,
+      "timestamp": "2026-11-30T22:48:56Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "c6590185-6002-4092-ab0b-bc28676b17bd",
+      "multiplier": 3.42,
+      "timestamp": "2026-11-30T22:49:18Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "6e917aec-c8e2-4b71-b463-fe11d8476196",
+      "multiplier": 18.07,
+      "timestamp": "2026-11-30T22:50:00Z",
+      "backfilled": false
+    },
+    {
+      "round_id": "8f9f67c9-b544-419b-9699-943fee688c3b",
+      "multiplier": 1.55,
+      "timestamp": "2026-11-30T22:50:13Z",
       "backfilled": false
     }
   ]
